@@ -135,28 +135,42 @@ internal sealed class FloatingBall : IDisposable
     public long WheelSession {get;private set;}
     public bool IsWheelOpen=>wheel&&!hidden;
     internal bool CapturesUnselectedXboxWheelA=>gamepadCenterEnabled&&IsWheelOpen&&selected<0;
-    public void NavigateGamepad(int direction,uint pressed){
+    public void NavigateGamepad(int direction,uint pressed,uint held=0){
 #if HYBRID_ACCEPTANCE_ONLY
         if(disposed||presentationOnly||!IsWheelOpen)return;
 #else
         if(disposed||!IsWheelOpen)return;
 #endif
         if(GamepadCenterTaps.MapsToCenter(gamepadCenterEnabled,direction,selected,pressed)){
-            long now=Environment.TickCount64;
-            int due=centerTaps.TakeDue(now);
-            if(due!=0){CommitGamepadCenterTap(due);return;}
-            int complete=centerTaps.Press(now,(int)Win32.GetDoubleClickTime());
-            if(complete!=0)CommitGamepadCenterTap(complete);
+            bool wasHeld=centerTaps.IsHeld;
+            int centerAction=centerTaps.Press(Environment.TickCount64,(int)Math.Max(1,appearance.HoldSeconds*1000));
+            if(centerAction!=0){CommitGamepadCenterAction(centerAction);return;}
+            if(!wasHeld&&centerTaps.IsHeld){
+                // Start with the same one-frame easing step as a real press,
+                // so very quick A taps still have visible feedback.
+                pressScale=GestureGeometry.Ease(pressScale,1.08,.24,.001);
+                animation.Start();Render();
+            }
+            ArmGamepadCenterTimer();return;
+        }
+        if(direction>=0||(pressed&0x2000)!=0)ClearGamepadCenterTaps();
+        else if(centerTaps.IsHeld&&(held&0x1000)==0){
+            int centerAction=centerTaps.Release(Environment.TickCount64,(int)Win32.GetDoubleClickTime());
+            animation.Start();
+            if(centerAction!=0)CommitGamepadCenterAction(centerAction);
             else ArmGamepadCenterTimer();
             return;
         }
-        if(direction>=0)ClearGamepadCenterTaps();
         int action=gamepadMenu.Feed(direction,pressed,ExternalConfirmWithA??store.Value.WheelConfirmWithA);
         if(action==-2){CloseWheel();return;}
         if(direction>=0){Select(direction);Render();}
         if(action>=0){CloseWheel();GamepadTrigger?.Invoke(action);}
     }
-    private void ClearGamepadCenterTaps(){centerTaps.Reset();gamepadCenterTimer.Stop();}
+    private void ClearGamepadCenterTaps(){
+        bool wasHeld=centerTaps.IsHeld;centerTaps.Reset();gamepadCenterTimer.Stop();
+        if(wasHeld&&!disposed)animation.Start();
+    }
+    internal void CancelGamepadCenterInput(){if(!disposed)ClearGamepadCenterTaps();}
     private void DisableGamepadCenter(){gamepadCenterEnabled=false;ClearGamepadCenterTaps();}
     private void ArmGamepadCenterTimer(){
         if(centerTaps.Deadline is not long due)return;
@@ -165,16 +179,18 @@ internal sealed class FloatingBall : IDisposable
         gamepadCenterTimer.Start();
     }
     private void GamepadCenterTimerTick(){
-        int taps=centerTaps.TakeDue(Environment.TickCount64);
-        if(taps!=0)CommitGamepadCenterTap(taps);
+        int action=centerTaps.TakeDue(Environment.TickCount64);
+        if(action!=0)CommitGamepadCenterAction(action);
         else ArmGamepadCenterTimer();
     }
-    private void CommitGamepadCenterTap(int taps){
-        if(disposed||!gamepadCenterEnabled||!IsWheelOpen||selected>=0||DesktopVisibility.Locked||TabletRuntime.Paused){
+    private void CommitGamepadCenterAction(int index){
+        if(disposed)return;
+        animation.Start();
+        if(!gamepadCenterEnabled||!IsWheelOpen||selected>=0||DesktopVisibility.Locked||TabletRuntime.Paused){
             ClearGamepadCenterTaps();return;
         }
         CloseWheel();
-        GamepadTrigger?.Invoke(7+taps);
+        GamepadTrigger?.Invoke(index);
     }
     public Win32.POINT Center => center;
 #if HYBRID_ACCEPTANCE_ONLY
@@ -523,6 +539,10 @@ internal sealed class FloatingBall : IDisposable
         bool? previousConfirm=ExternalConfirmWithA;
         try{
             store.Value.WheelCenterHint=true;ExternalConfirmWithA=true;
+            ToggleExternalWheel(fromGamepad:true);NavigateGamepad(-1,0x1000,0x1000);
+            if(!centerTaps.IsHeld||pressScale<=1)throw new InvalidOperationException("A down did not enlarge the center dot.");
+            NavigateGamepad(-1,0x2000,0x1000);
+            if(IsWheelOpen||centerTaps.IsHeld)throw new InvalidOperationException("B did not clear the gamepad press.");
             ToggleExternalWheel();NavigateGamepad(0,0);
             if(centerHint?.IsVisible!=true)throw new InvalidOperationException("Gamepad selection hint was not presented.");
             NavigateGamepad(-1,0x2000);
@@ -759,7 +779,7 @@ internal sealed class FloatingBall : IDisposable
         double delta = visibilityTarget - visibility;
         visibility = Math.Abs(delta) < .025 ? visibilityTarget : visibility + delta * .4816;
         fadeOffset = (1 - visibility) * 22 * scale;
-        double sizeTarget = pressed ? 1.08 : 1;
+        double sizeTarget = pressed||centerTaps.IsHeld ? 1.08 : 1;
         pressScale = GestureGeometry.Ease(pressScale, sizeTarget, .24, .001);
         double opacityTarget = isIdle ? appearance.IdleOpacity : appearance.Opacity;
         ballOpacity = GestureGeometry.Ease(ballOpacity, opacityTarget, .13, .002);

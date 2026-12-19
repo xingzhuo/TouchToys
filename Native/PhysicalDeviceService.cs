@@ -21,6 +21,7 @@ internal sealed class PhysicalDeviceService:IDisposable
     readonly ControllerEventBridge.Sample[] eventSamples=new ControllerEventBridge.Sample[4];
     bool eventUnavailable,eventFault,xinputActive,xinputUnavailable;
     void ResetXbox(){
+        App.CurrentApp.CancelGamepadCenterInput();
         var pending=releases.Values.ToArray();releases.Clear();
         foreach(var release in pending){try{release();}catch(Exception error){releaseUnconfirmed=true;Diagnostics.Error(error,"PhysicalKeys.Xbox.Release");}}
         triggers.Clear();chordPending.Clear();
@@ -139,7 +140,7 @@ internal sealed class PhysicalDeviceService:IDisposable
             long? deadline=null;
             void Due(long? value){if(value.HasValue&&(!deadline.HasValue||value.Value<deadline.Value))deadline=value;}
             for(uint slot=0;slot<4;slot++){
-                if(!TrySample(slot,out var state)){if(!connected[slot])continue;foreach(var key in releases.Keys.Where(k=>k.Item1==slot).ToArray()){releases[key]();releases.Remove(key);}if(navigationOwner==slot)navigationOwner=-1;previous[slot]=0;connected[slot]=false;contexts[slot]=null;foreach(var key in triggers.Keys.Where(k=>k.Item1==slot).ToArray())triggers.Remove(key);foreach(var key in chordPending.Keys.Where(k=>k.Item1==slot).ToArray())chordPending.Remove(key);continue;}
+                if(!TrySample(slot,out var state)){if(!connected[slot])continue;foreach(var key in releases.Keys.Where(k=>k.Item1==slot).ToArray()){releases[key]();releases.Remove(key);}if(navigationOwner==slot){App.CurrentApp.CancelGamepadCenterInput();navigationOwner=-1;}previous[slot]=0;connected[slot]=false;contexts[slot]=null;foreach(var key in triggers.Keys.Where(k=>k.Item1==slot).ToArray())triggers.Remove(key);foreach(var key in chordPending.Keys.Where(k=>k.Item1==slot).ToArray())chordPending.Remove(key);continue;}
                 anyConnected=true;
                 uint buttons=Core.PhysicalGamepadGesture.Buttons(state.Pad.Buttons,state.Pad.LeftTrigger,state.Pad.RightTrigger);
 
@@ -197,7 +198,7 @@ internal sealed class PhysicalDeviceService:IDisposable
                     }
                     Due(trigger.NextDeadline(binding.XboxTrigger,(int)(binding.HoldSeconds*1000)));
                 }
-                if(context!=null&&ReferenceEquals(context,App.CurrentApp.GamepadNavigationContext)&&!bindingTriggered){uint navigationButtons=buttons&~reserved;int direction=Core.GamepadNavigationState.Direction(navigationButtons,stickX,stickY);if(navigationOwner<0&&(direction>=0||navigationButtons!=0))navigationOwner=(int)slot;if(navigationOwner!=slot)continue;App.CurrentApp.NavigateGamepad(direction,navigationButtons&~before,navigation[slot].Move(direction,now),navigation[slot].RepeatTriggers(navigationButtons,now));Due(navigation[slot].NextDeadline());}
+                if(context!=null&&ReferenceEquals(context,App.CurrentApp.GamepadNavigationContext)&&!bindingTriggered){uint navigationButtons=buttons&~reserved;int direction=Core.GamepadNavigationState.Direction(navigationButtons,stickX,stickY);if(navigationOwner<0&&(direction>=0||navigationButtons!=0))navigationOwner=(int)slot;if(navigationOwner!=slot)continue;App.CurrentApp.NavigateGamepad(direction,navigationButtons&~before,navigation[slot].Move(direction,now),navigation[slot].RepeatTriggers(navigationButtons,now),navigationButtons);Due(navigation[slot].NextDeadline());}
             }
             if(!connected[0]&&!connected[1]&&!connected[2]&&!connected[3])xboxBindings.Clear();
             poll.Stop();
@@ -213,7 +214,7 @@ internal sealed class PhysicalDeviceService:IDisposable
             Diagnostics.Error(error,"PhysicalKeys.Xbox");
         }
     }
-    public IDisposable RecordGamepad(Action<uint> callback){if(disposed)return new Recording(()=>{});recording=callback;Refresh();return new Recording(()=>{if(recording==callback){recording=null;Refresh();}});}
+    public IDisposable RecordGamepad(Action<uint> callback){if(disposed)return new Recording(()=>{});App.CurrentApp.CancelGamepadCenterInput();recording=callback;Refresh();return new Recording(()=>{if(recording==callback){recording=null;Refresh();}});}
     sealed class Recording:IDisposable{Action? end;public Recording(Action end)=>this.end=end;public void Dispose(){var action=end;end=null;action?.Invoke();}}
     public static string DescribeButtons(uint mask){var labels=new[]{(1u,"↑"),(2u,"↓"),(4u,"←"),(8u,"→"),(0x10u,"Menu"),(0x20u,"View"),(0x40u,"LS"),(0x80u,"RS"),(0x100u,"LB"),(0x200u,"RB"),(0x1000u,"A"),(0x2000u,"B"),(0x4000u,"X"),(0x8000u,"Y"),(0x10000u,"LT"),(0x20000u,"RT")};return string.Join(" + ",labels.Where(p=>(mask&p.Item1)!=0).Select(p=>p.Item2));}
     private void Retire(Action release){try{release();}catch(Exception error){releaseUnconfirmed=true;Diagnostics.Error(error,"PhysicalKeys.Device.Release");}}

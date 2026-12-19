@@ -34,7 +34,8 @@ public partial class App : Application
     internal TabletButtonService? TabletButtons {get;private set;}
     private PhysicalDeviceService? physicalDevices;
     internal object? GamepadNavigationContext=>ball?.IsWheelOpen==true?ball:center?.IsOpen==true?center:switcher?.IsOpen==true?switcher:overview?.IsOpen==true?overview:null;
-    internal void NavigateGamepad(int direction,uint pressed,bool move,uint triggers){if(ball?.IsWheelOpen==true)ball.NavigateGamepad(direction,pressed);else if(center?.IsOpen==true)center.NavigateGamepad(direction,pressed,move,triggers);else if(switcher?.IsOpen==true)switcher.NavigateGamepad(direction,pressed,move,triggers);else if(overview?.IsOpen==true)overview.NavigateGamepad(direction,pressed,move,triggers);}
+    internal void CancelGamepadCenterInput()=>ball?.CancelGamepadCenterInput();
+    internal void NavigateGamepad(int direction,uint pressed,bool move,uint triggers,uint held){if(ball?.IsWheelOpen==true)ball.NavigateGamepad(direction,pressed,held);else if(center?.IsOpen==true)center.NavigateGamepad(direction,pressed,move,triggers);else if(switcher?.IsOpen==true)switcher.NavigateGamepad(direction,pressed,move,triggers);else if(overview?.IsOpen==true)overview.NavigateGamepad(direction,pressed,move,triggers);}
     internal IDisposable? RecordPhysicalKeyboard(Action<int> callback)=>physicalKeys?.Record(key=>DispatchHost(()=>callback(key)));
     internal IDisposable? RecordPhysicalGamepad(Action<uint> callback)=>physicalDevices?.RecordGamepad(callback);
     internal string PhysicalPenStatus=>Services.Localization.T(physicalDevices?.PenStatus??"笔尾事件不可用")+(string.IsNullOrEmpty(PhysicalKeyService.GlobalPenStatus)?"":" · "+Services.Localization.T(PhysicalKeyService.GlobalPenStatus));

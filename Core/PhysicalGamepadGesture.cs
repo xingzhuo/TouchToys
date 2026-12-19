@@ -87,18 +87,31 @@ internal sealed class GamepadNavigationState
 // shares the touch timer or carries an unfinished sequence into another menu.
 internal sealed class GamepadCenterTaps
 {
+    internal const int Single=8,Double=9,Triple=10,Hold=12;
     private int count;
+    internal bool IsHeld{get;private set;}
     internal long? Deadline{get;private set;}
     internal static bool MapsToCenter(bool handoffFromXbox,int direction,int selected,uint pressed)=>
         handoffFromXbox&&direction<0&&selected<0&&(pressed&0x1000)!=0&&(pressed&0x2000)==0;
-    internal void Reset(){count=0;Deadline=null;}
+    internal void Reset(){count=0;IsHeld=false;Deadline=null;}
     internal int TakeDue(long now){
         if(Deadline is not long due||now<due)return 0;
-        int result=count;Reset();return result;
+        int result=IsHeld?Hold:7+count;Reset();return result;
     }
-    internal int Press(long now,int timeout){
-        if(++count==3){Reset();return 3;}
-        Deadline=now+Math.Max(1,timeout);
+    internal int Press(long now,int holdMilliseconds){
+        if(IsHeld)return 0;
+        int due=TakeDue(now);
+        if(due!=0)return due;
+        IsHeld=true;Deadline=now+Math.Max(1,holdMilliseconds);
+        return 0;
+    }
+    internal int Release(long now,int clickMilliseconds){
+        if(!IsHeld)return 0;
+        int due=TakeDue(now);
+        if(due!=0)return due;
+        IsHeld=false;
+        if(++count==3){Reset();return Triple;}
+        Deadline=now+Math.Max(1,clickMilliseconds);
         return 0;
     }
 }
