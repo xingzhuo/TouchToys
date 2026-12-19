@@ -10,6 +10,7 @@ internal sealed class CenterHint:IDisposable
     private OverlayTimer? release;
     private bool disposed;
     internal bool HasWindow=>window is {IsDisposed:false};
+    internal bool IsVisible=>window is {IsDisposed:false} hint&&Win32.IsWindowVisible(UI.Ui.Handle(hint));
     public void Show(GestureAction action,Win32.POINT origin,double seconds=0,bool custom=true,bool rectangle=false)
     {
         if(disposed)return;

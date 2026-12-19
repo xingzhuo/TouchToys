@@ -163,7 +163,8 @@ internal sealed class PhysicalDeviceService:IDisposable
                     if(!binding.HasActiveXboxAction)continue;
                     var key=(slot,binding);bool down=Core.PhysicalGamepadGesture.Matches(binding.GamepadButtons,buttons);
                     if(!down&&releases.Remove(key,out var release)){release();bindingTriggered=true;context=App.CurrentApp.GamepadNavigationContext;}
-                    bool active=context==null||App.CurrentApp.IsNavigationToggle(binding.Action)||releases.ContainsKey(key);
+                    bool wheelCenterA=binding.GamepadButtons==0x1000&&App.CurrentApp.CapturesUnselectedXboxWheelA(context);
+                    bool active=(!wheelCenterA&&(context==null||App.CurrentApp.IsNavigationToggle(binding.Action)))||releases.ContainsKey(key);
                     if(!active){chordPending.Remove(key);if(!triggers.TryGetValue(key,out var suppressed))triggers[key]=suppressed=new();suppressed.Feed(down,binding.XboxTrigger,now,(int)(binding.HoldSeconds*1000));continue;}
                     if(down)reserved|=binding.GamepadButtons;
                     // A Press binding that is a prefix of another configured chord
@@ -185,14 +186,14 @@ internal sealed class PhysicalDeviceService:IDisposable
                             chordPending.Remove(key);
                         }else if(chordPending.Remove(key,out _)){
                             if(binding.XboxTrigger=="Press"&&!supersetDown&&triggers.TryGetValue(key,out var pendingTrigger)&&pendingTrigger.Feed(true,binding.XboxTrigger,now,(int)(binding.HoldSeconds*1000))){
-                                App.CurrentApp.BeginPhysicalKey(binding.Action,binding.WheelConfirmWithA);bindingTriggered=true;
+                                App.CurrentApp.BeginPhysicalKey(binding.Action,binding.WheelConfirmWithA,fromGamepad:true);bindingTriggered=true;
                             }
                             continue;
                         }
                     }
                     if(!triggers.TryGetValue(key,out var trigger))triggers[key]=trigger=new();
                     if(trigger.Feed(down,binding.XboxTrigger,now,(int)(binding.HoldSeconds*1000))){
-                        var cancel=App.CurrentApp.BeginPhysicalKey(binding.Action,binding.WheelConfirmWithA);if(binding.XboxTrigger=="LongPress"&&binding.CancelOnRelease)releases[key]=cancel;bindingTriggered=true;
+                        var cancel=App.CurrentApp.BeginPhysicalKey(binding.Action,binding.WheelConfirmWithA,fromGamepad:true);if(binding.XboxTrigger=="LongPress"&&binding.CancelOnRelease)releases[key]=cancel;bindingTriggered=true;
                     }
                     Due(trigger.NextDeadline(binding.XboxTrigger,(int)(binding.HoldSeconds*1000)));
                 }

@@ -1529,6 +1529,7 @@ public partial class App : Application
         }
         if(dial!.IsVisible)dial.Toggle();ApplicationBindings.ArkOptions(store.Value).ArkEnabled=false;store.Save();
     }
+    internal bool CapturesUnselectedXboxWheelA(object? context)=>context is FloatingBall wheel&&wheel.CapturesUnselectedXboxWheelA;
     internal bool IsNavigationToggle(GestureAction action)=>action.Kind==ActionKind.BuiltIn&&action.Command is "Wheel" or "ControlCenter";
     internal async Task HandleAppUri(string raw){if(exiting)return;
         if (raw == "touchtoys://native-settings") { ShowSettings(); return; }
@@ -1543,13 +1544,13 @@ public partial class App : Application
         Report("URL 仅支持 touchtoys://builtin/<功能名>。");
     }
     internal void TriggerPhysicalKey(GestureAction action)=>BeginPhysicalKey(action);
-    internal Action BeginPhysicalKey(GestureAction action,bool? wheelConfirmWithA=null){
+    internal Action BeginPhysicalKey(GestureAction action,bool? wheelConfirmWithA=null,bool fromGamepad=false){
         bool released=false;Action? close=null;
         async Task Run(){
             if(released||exiting||!action.Enabled||DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract())return;
             bool wasOpen=action.Command switch{"Wheel"=>ball.IsWheelOpen,"ControlCenter"=>center?.IsOpen==true,"Stage"=>switcher?.IsOpen==true,"Overview"=>overview?.IsOpen==true,"VirtualDial"=>dial?.IsVisible==true,"Touchpad"=>store.Value.VirtualTouchpad.Enabled,"ArkToggle" or "ArkOn"=>ApplicationBindings.ArkOptions(store.Value).ArkEnabled,"BallToggle"=>store.Value.BallEnabled,"Gamepad"=>store.Value.Gamepad.Enabled,_=>false};
             if(action.Kind==ActionKind.BuiltIn&&action.Command=="Wheel")ball.ExternalConfirmWithA=wheelConfirmWithA;
-            await Execute(action,external:true);
+            await Execute(action,external:true,gamepadWheel:fromGamepad);
             if(exiting)return;
             long wheelSession=ball.WheelSession;
             if(!wasOpen&&action.Kind==ActionKind.BuiltIn){close=action.Command switch{"Wheel"=>()=>{if(ball.WheelSession==wheelSession)ball.CloseWheel();},"ControlCenter"=>()=>center?.HidePanel(),"Stage"=>()=>switcher?.Hide(),"Overview"=>()=>overview?.Hide(),"VirtualDial"=>()=>{if(dial?.IsVisible==true)dial.Toggle();},"Touchpad"=>()=>{store.Value.VirtualTouchpad.Enabled=false;store.Save();},"ArkToggle" or "ArkOn"=>()=>{ApplicationBindings.ArkOptions(store.Value).ArkEnabled=false;store.Save();},"BallToggle"=>()=>{store.Value.BallEnabled=false;store.Save();},"Gamepad"=>()=>{store.Value.Gamepad.Enabled=false;store.Save();},_=>null};}
@@ -1559,7 +1560,7 @@ public partial class App : Application
         return ()=>DispatchHost(()=>{released=true;if(!exiting)close?.Invoke();close=null;},inline:true);
     }
     private async Task Execute(int index){if(exiting)return;await Execute(ApplicationBindings.BallGestures(store.Value)[index]);}
-    private async Task Execute(GestureAction action,Win32.POINT? triggerOrigin=null,bool gestureSummon=false,bool external=false,EdgeKind? compatibilityEntry=null)
+    private async Task Execute(GestureAction action,Win32.POINT? triggerOrigin=null,bool gestureSummon=false,bool external=false,EdgeKind? compatibilityEntry=null,bool gamepadWheel=false)
     {
         using var activity=actionWork.Enter();
         if(activity==null||exiting||!action.Enabled||DesktopVisibility.Locked||TabletRuntime.Paused)return;
@@ -1587,7 +1588,7 @@ public partial class App : Application
                         case "TouchKeyboard": ToggleTouchKeyboard(); break;
                         case "Touchpad": ToggleTouchpad(); break;
                         case "SystemTouchpad": NativeTouchpad.Toggle(); break;
-                        case "Wheel": if(external)ball.ToggleExternalWheel();else ball.ToggleWheel(); break;
+                        case "Wheel": if(external)ball.ToggleExternalWheel(gamepadWheel);else ball.ToggleWheel(); break;
                         case "Stage": gamepad?.SetSuppressed(true);ark?.SetSuppressed(true); await ball.HideAsync(); if(exiting||TabletRuntime.Paused||DesktopVisibility.Locked)return; center?.HidePanel(); overview?.Hide(); (switcher ??= MakeSwitcher(false)).Show(triggerOrigin??ball.Center,false,compatibilityEntry??(external?EdgeKind.Left:null),gentleGesture:compatibilityEntry is EdgeKind.TopLeft or EdgeKind.TopRight); break;
                         case "Overview": PrepareOverview(); (overview ??= MakeSwitcher(true)).Show(triggerOrigin??ball.Center,direction:compatibilityEntry,gentleGesture:compatibilityEntry is EdgeKind.TopLeft or EdgeKind.TopRight); SyncArkVisibility(); break;
                         case "NotificationCenter": if(external)await KeyboardInput.ShortcutAsync(new[]{0x5B, 0x4E});else SystemControl.SendKeys(new[] { 0x5B, 0x4E }); break;
@@ -1983,6 +1984,7 @@ public partial class App : Application
     private async Task Revision16CheckAsync(){var report=Path.Combine(AppContext.BaseDirectory,"revision16-check.txt");File.WriteAllText(report,DateTimeOffset.Now+" START\n");try{
         ball.SetVisible(false);await Task.Delay(300);var cancel=BeginPhysicalKey(GestureAction.BuiltIn("Wheel"));await Task.Delay(200);if(!ball.IsWheelOpen)throw new InvalidOperationException("External wheel did not open with hidden dot");var area=Win32.Monitor(ball.Center).rcMonitor;if(ball.Center.X!=area.Left+area.Width/2||ball.Center.Y!=area.Top+area.Height/2)throw new InvalidOperationException("External wheel not centered");cancel();await Task.Delay(200);if(ball.IsWheelOpen)throw new InvalidOperationException("Release failed to cancel wheel");
         TriggerPhysicalKey(GestureAction.BuiltIn("Wheel"));await Task.Delay(200);TriggerPhysicalKey(GestureAction.BuiltIn("Wheel"));await Task.Delay(200);if(ball.IsWheelOpen)throw new InvalidOperationException("Repeat binding did not close wheel");File.AppendAllText(report,"PASS external wheel open/center/release/toggle\n");
+        ball.CheckGamepadWheelHintCleanup();File.AppendAllText(report,"PASS gamepad wheel hint cancel and hide\n");
         foreach(var transition in new[]{"Fade","Slide"}){store.Value.PanelTransitions["ControlCenter"]=transition;store.Value.PanelTransitions["Stage"]=transition;store.Save();center??=MakeCenter();await center.CheckGamepadNavigationAsync();switcher??=MakeSwitcher(false);switcher.Show(ball.Center,false,EdgeKind.Left);await Task.Delay(450);switcher.Hide();await Task.Delay(450);}File.AppendAllText(report,"PASS panel transitions/navigation\n");
         overview??=MakeSwitcher(true);overview.Show(ball.Center);await Task.Delay(3500);overview.CheckWallpaper();CaptureUi(overview,"revision16-overview");overview.Hide();await Task.Delay(400);File.AppendAllText(report,"PASS wallpaper draw/blur\n");
         if(!await ClockLauncher.OpenAsync())throw new InvalidOperationException("Clock activation failed");File.AppendAllText(report,"PASS Clock activation\nPASS\n");

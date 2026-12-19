@@ -127,20 +127,54 @@ internal sealed class FloatingBall : IDisposable
     public event Action<int>? GamepadTrigger;
     public event Action? WheelVisibilityChanged;
     readonly GamepadMenuSelection gamepadMenu=new();
+    readonly GamepadCenterTaps centerTaps=new();
+    readonly OverlayTimer gamepadCenterTimer;
+    bool gamepadCenterEnabled;
     bool reportedWheel,externalWheel,externalWasHidden;
     internal bool? ExternalConfirmWithA {get;set;}
     public long WheelSession {get;private set;}
     public bool IsWheelOpen=>wheel&&!hidden;
+    internal bool CapturesUnselectedXboxWheelA=>gamepadCenterEnabled&&IsWheelOpen&&selected<0;
     public void NavigateGamepad(int direction,uint pressed){
 #if HYBRID_ACCEPTANCE_ONLY
         if(disposed||presentationOnly||!IsWheelOpen)return;
 #else
         if(disposed||!IsWheelOpen)return;
 #endif
+        if(GamepadCenterTaps.MapsToCenter(gamepadCenterEnabled,direction,selected,pressed)){
+            long now=Environment.TickCount64;
+            int due=centerTaps.TakeDue(now);
+            if(due!=0){CommitGamepadCenterTap(due);return;}
+            int complete=centerTaps.Press(now,(int)Win32.GetDoubleClickTime());
+            if(complete!=0)CommitGamepadCenterTap(complete);
+            else ArmGamepadCenterTimer();
+            return;
+        }
+        if(direction>=0)ClearGamepadCenterTaps();
         int action=gamepadMenu.Feed(direction,pressed,ExternalConfirmWithA??store.Value.WheelConfirmWithA);
         if(action==-2){CloseWheel();return;}
         if(direction>=0){Select(direction);Render();}
         if(action>=0){CloseWheel();GamepadTrigger?.Invoke(action);}
+    }
+    private void ClearGamepadCenterTaps(){centerTaps.Reset();gamepadCenterTimer.Stop();}
+    private void DisableGamepadCenter(){gamepadCenterEnabled=false;ClearGamepadCenterTaps();}
+    private void ArmGamepadCenterTimer(){
+        if(centerTaps.Deadline is not long due)return;
+        gamepadCenterTimer.Stop();
+        gamepadCenterTimer.Interval=TimeSpan.FromMilliseconds(Math.Max(1,due-Environment.TickCount64));
+        gamepadCenterTimer.Start();
+    }
+    private void GamepadCenterTimerTick(){
+        int taps=centerTaps.TakeDue(Environment.TickCount64);
+        if(taps!=0)CommitGamepadCenterTap(taps);
+        else ArmGamepadCenterTimer();
+    }
+    private void CommitGamepadCenterTap(int taps){
+        if(disposed||!gamepadCenterEnabled||!IsWheelOpen||selected>=0||DesktopVisibility.Locked||TabletRuntime.Paused){
+            ClearGamepadCenterTaps();return;
+        }
+        CloseWheel();
+        GamepadTrigger?.Invoke(7+taps);
     }
     public Win32.POINT Center => center;
 #if HYBRID_ACCEPTANCE_ONLY
@@ -192,6 +226,7 @@ internal sealed class FloatingBall : IDisposable
         var queue = DispatcherQueue.GetForCurrentThread();
         hold = new OverlayTimer(queue); hold.IsRepeating = false; hold.Tick += (_, _) => { if (pressed && !wheel && !gestureConsumed) { gestureConsumed = true; taps = 0; tap?.Stop(); Trigger?.Invoke(12); heldWheel = wheel; Render(); } };
         tap = new OverlayTimer(queue); tap.IsRepeating = false; tap.Tick += (_, _) => { int n = taps; taps = 0; if (n > 0) Trigger?.Invoke(7 + Math.Min(n, 3)); };
+        gamepadCenterTimer=new OverlayTimer(queue);gamepadCenterTimer.IsRepeating=false;gamepadCenterTimer.Tick+=(_,_)=>GamepadCenterTimerTick();
         idle = new OverlayTimer(queue); idle.IsRepeating = false; idle.Tick += (_, _) => { if (!pressed && !wheel) { isIdle = true; animation?.Start(); } };
         animation = new OverlayTimer(queue); animation.Interval = TimeSpan.FromMilliseconds(16); animation.Tick += Animate;
         displayChange = new OverlayTimer(queue); displayChange.IsRepeating = false; displayChange.Interval = TimeSpan.FromMilliseconds(180); displayChange.Tick += (_, _) => RemapDisplay();
@@ -465,17 +500,45 @@ internal sealed class FloatingBall : IDisposable
     internal void PositionAt(Win32.POINT point){if(disposed)return;Cancel();tap.Stop();taps=0;center=point;Constrain();SavePosition();InvalidateVisual();Wake();Render();}
     public void ResetPosition() {if(disposed)return; center = DefaultPosition(); Constrain(); SavePosition(); Render(); }
 #if HYBRID_ACCEPTANCE_ONLY
-    public void ShowWheel() {if(disposed)return; WheelSession++;gamepadMenu.Reset();FitWheel(); wheel = true; selected = -1; Wake(); animation.Start(); Render();if(disposed)return; wheelShield?.Dispose(); if(!presentationOnly)wheelShield = new OutsideTouchShield(hwnd, CloseWheel); }
+    public void ShowWheel() {if(disposed)return; DisableGamepadCenter();WheelSession++;gamepadMenu.Reset();FitWheel(); wheel = true; selected = -1; Wake(); animation.Start(); Render();if(disposed)return; wheelShield?.Dispose(); if(!presentationOnly)wheelShield = new OutsideTouchShield(hwnd, CloseWheel); }
 #else
-    public void ShowWheel() {if(disposed)return; WheelSession++;gamepadMenu.Reset();FitWheel(); wheel = true; selected = -1; Wake(); animation.Start(); Render();if(disposed)return; wheelShield?.Dispose(); wheelShield = new OutsideTouchShield(hwnd, CloseWheel); }
+    public void ShowWheel() {if(disposed)return; DisableGamepadCenter();WheelSession++;gamepadMenu.Reset();FitWheel(); wheel = true; selected = -1; Wake(); animation.Start(); Render();if(disposed)return; wheelShield?.Dispose(); wheelShield = new OutsideTouchShield(hwnd, CloseWheel); }
 #endif
-    public void ToggleExternalWheel(){if(disposed||DesktopVisibility.Locked)return;if(wheel){CloseWheel();return;}if(externalWheel)RestoreWheelAnchor();externalWasHidden=hidden;externalWheel=true;wheelAnchor=center;var area=Win32.Monitor(center).rcMonitor;center=new Win32.POINT(area.Left+area.Width/2,area.Top+area.Height/2);hidden=false;visibility=visibilityTarget=1;fadeOffset=0;wheelProgress=0;InvalidateVisual();summon.Start();ShowWheel();if(!disposed)Win32.ShowWindow(hwnd,4);}
+    public void ToggleExternalWheel(bool fromGamepad=false){if(disposed||DesktopVisibility.Locked)return;if(wheel){CloseWheel();return;}if(externalWheel)RestoreWheelAnchor();externalWasHidden=hidden;externalWheel=true;wheelAnchor=center;var area=Win32.Monitor(center).rcMonitor;center=new Win32.POINT(area.Left+area.Width/2,area.Top+area.Height/2);hidden=false;visibility=visibilityTarget=1;fadeOffset=0;wheelProgress=0;InvalidateVisual();summon.Start();ShowWheel();if(!disposed){gamepadCenterEnabled=fromGamepad&&IsWheelOpen;Win32.ShowWindow(hwnd,4);}}
     public void ToggleWheel(){if(wheel)CloseWheel();else ShowWheel();}
-    public void CloseWheel() { if (disposed||!wheel) return;  wheel = false; gamepadMenu.Reset();pressed = mousePointer = false;Win32.ReleaseOwnedCapture(hwnd); selected = -1; wheelShield?.Dispose(); wheelShield = null; if(!externalWheel)RestoreWheelAnchor(); animation.Start(); Render(); }
-    public void EnterMoveMode() {if(disposed)return; moving = pressed; armedMove = !pressed; wheel = false; Wake(); animation.Start(); Render(); }
+    public void CloseWheel()
+    {
+        if(disposed)return;
+        DisableGamepadCenter();
+        // The persistent selection hint has its own window. Retire it before
+        // render/focus callbacks or wheel animations can interrupt cleanup.
+        centerHint?.Hide();
+        if(!wheel)return;
+        wheel=false;gamepadMenu.Reset();pressed=mousePointer=false;Win32.ReleaseOwnedCapture(hwnd);selected=-1;
+        wheelShield?.Dispose();wheelShield=null;if(!externalWheel)RestoreWheelAnchor();animation.Start();Render();
+    }
+    internal void CheckGamepadWheelHintCleanup()
+    {
+        bool configured=store.Value.WheelCenterHint;
+        bool? previousConfirm=ExternalConfirmWithA;
+        try{
+            store.Value.WheelCenterHint=true;ExternalConfirmWithA=true;
+            ToggleExternalWheel();NavigateGamepad(0,0);
+            if(centerHint?.IsVisible!=true)throw new InvalidOperationException("Gamepad selection hint was not presented.");
+            NavigateGamepad(-1,0x2000);
+            if(IsWheelOpen||centerHint.IsVisible)throw new InvalidOperationException("Gamepad cancel left the selection hint on screen.");
+            ToggleExternalWheel();NavigateGamepad(0,0);
+            if(centerHint?.IsVisible!=true)throw new InvalidOperationException("Reopened gamepad wheel did not show the hint.");
+            SetVisible(false);
+            if(IsWheelOpen||centerHint.IsVisible)throw new InvalidOperationException("Hiding the wheel left the selection hint on screen.");
+        }finally{
+            CloseWheel();store.Value.WheelCenterHint=configured;ExternalConfirmWithA=previousConfirm;
+        }
+    }
+    public void EnterMoveMode() {if(disposed)return;DisableGamepadCenter(); moving = pressed; armedMove = !pressed; wheel = false; Wake(); animation.Start(); Render(); }
     public void SetVisible(bool visible)
     {
-        if(disposed)return;animation.Stop();
+        if(disposed)return;DisableGamepadCenter();animation.Stop();centerHint?.Hide();
 #if HYBRID_ACCEPTANCE_ONLY
         visible &= presentationOnly||(store.Value.BallEnabled&&!TabletRuntime.Paused&&!DesktopVisibility.Locked);
 #else
@@ -578,6 +641,7 @@ internal sealed class FloatingBall : IDisposable
     private int Direction(Win32.POINT p) => GestureGeometry.Direction(p.X - directionOrigin.X, p.Y - directionOrigin.Y);
     private void Down(Win32.POINT p)
     {
+        ClearGamepadCenterTaps();
 #if HYBRID_ACCEPTANCE_ONLY
         if (presentationOnly||hidden || pressed) return;
 #else
@@ -645,7 +709,7 @@ internal sealed class FloatingBall : IDisposable
         }
         Wake(); Render();
     }
-    private void Cancel(bool resetTouches=true) {if(resetTouches)twoFinger.Reset();tap.Stop();taps=0;  pressed = moving = wheel = armedMove = mousePointer = false;Win32.ReleaseOwnedCapture(hwnd); wheelProgress = 0; wheelShield?.Dispose(); wheelShield = null; RestoreWheelAnchor(); selected = -1;  vx = vy = 0; hold.Stop(); Render(); }
+    private void Cancel(bool resetTouches=true) {DisableGamepadCenter();if(resetTouches)twoFinger.Reset();tap.Stop();taps=0;  pressed = moving = wheel = armedMove = mousePointer = false;Win32.ReleaseOwnedCapture(hwnd); wheelProgress = 0; wheelShield?.Dispose(); wheelShield = null; RestoreWheelAnchor(); selected = -1;  vx = vy = 0; hold.Stop(); Render(); }
     internal async Task CheckGestureTransitionsAsync()
     {
         var original = center; var oldHold = store.Value.HoldSeconds;
@@ -771,7 +835,7 @@ internal sealed class FloatingBall : IDisposable
 #if HYBRID_ACCEPTANCE_ONLY
         if(glassFailed||glassChanging)return;
 #endif
-        if(reportedWheel!=IsWheelOpen){reportedWheel=IsWheelOpen;gamepadMenu.Reset();WheelVisibilityChanged?.Invoke();}if (disposed||hwnd == 0) return;
+        if(reportedWheel!=IsWheelOpen){reportedWheel=IsWheelOpen;if(!reportedWheel)DisableGamepadCenter();gamepadMenu.Reset();WheelVisibilityChanged?.Invoke();}if (disposed||hwnd == 0) return;
 #if HYBRID_ACCEPTANCE_ONLY
         if(!presentationOnly&&store.Value.WheelMask&&wheelProgress>0&&!hidden){wheelBackdrop??=new();wheelBackdrop.Update(hwnd,center,wheelProgress,store.Value.WheelMaskClock);}
 #else
@@ -881,7 +945,7 @@ internal sealed class FloatingBall : IDisposable
 #if HYBRID_ACCEPTANCE_ONLY
         glassFirstFrame?.Dispose();
 #endif
-        displayChange.Dispose();hold.Dispose();tap.Dispose();idle.Dispose();animation.Dispose();summon.Dispose();visibilityCompletion?.TrySetCanceled();visibilityCompletion=null;mousePointer=pressed=false;Win32.ReleaseOwnedCapture(hwnd);
+        displayChange.Dispose();hold.Dispose();tap.Dispose();gamepadCenterTimer.Dispose();idle.Dispose();animation.Dispose();summon.Dispose();visibilityCompletion?.TrySetCanceled();visibilityCompletion=null;mousePointer=pressed=false;Win32.ReleaseOwnedCapture(hwnd);
 #if HYBRID_ACCEPTANCE_ONLY
         glassDisabled=true;glassLease=null;ClearGlassForeground();if(sharedPrepared)Win32.ShowWindow(hwnd,0);bool released=glass==null||glass.Close();if(!released)Diagnostics.Error(new InvalidOperationException("Original glass terminal release unconfirmed."),"BallGlass.Close");glass=null;if(sharedPrepared&&released&&!OriginalGlassBridge.UnprepareSharedWindow(hwnd))Diagnostics.Error(new InvalidOperationException("Shared Ball exclusion release unconfirmed."),"BallGlass.Unprepare");sharedPrepared=false;
 #endif

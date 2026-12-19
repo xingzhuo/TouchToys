@@ -83,6 +83,26 @@ internal sealed class GamepadNavigationState
     public uint RepeatTriggers(uint buttons,long now){buttons&=0x30000;if(buttons==0){held=0;return 0;}if(buttons!=held){held=buttons;repeatAt=now+350;return buttons;}if(now<repeatAt)return 0;repeatAt=now+100;return buttons;}
 }
 
+// The center uses the same inter-click window as the touch dot, but never
+// shares the touch timer or carries an unfinished sequence into another menu.
+internal sealed class GamepadCenterTaps
+{
+    private int count;
+    internal long? Deadline{get;private set;}
+    internal static bool MapsToCenter(bool handoffFromXbox,int direction,int selected,uint pressed)=>
+        handoffFromXbox&&direction<0&&selected<0&&(pressed&0x1000)!=0&&(pressed&0x2000)==0;
+    internal void Reset(){count=0;Deadline=null;}
+    internal int TakeDue(long now){
+        if(Deadline is not long due||now<due)return 0;
+        int result=count;Reset();return result;
+    }
+    internal int Press(long now,int timeout){
+        if(++count==3){Reset();return 3;}
+        Deadline=now+Math.Max(1,timeout);
+        return 0;
+    }
+}
+
 // Selection is committed only by the chosen confirm gesture; closing resets it immediately.
 internal sealed class GamepadMenuSelection
 {
