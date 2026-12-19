@@ -74,7 +74,7 @@ inline bool OriginalHostRuntimeEnabled(HANDLE process=GetCurrentProcess())noexce
     UINT32 length=PACKAGE_FAMILY_NAME_MAX_LENGTH+1;
     wchar_t family[PACKAGE_FAMILY_NAME_MAX_LENGTH+1]{};
     return GetPackageFamilyName(process,&length,family)==ERROR_SUCCESS&&
-        std::wstring_view(family)==L"8CA9F71E.TouchToys_pjecw6hemym0y"&&SupervisorFunctionalTestImageLeaf(process);
+        std::wstring_view(family)==FormalPackageFamily&&SupervisorFunctionalTestImageLeaf(process);
 #else
     return SupervisorReleaseApproved&&OriginalHostLifecycleApproved;
 #endif
@@ -159,13 +159,18 @@ inline bool SupervisorSameTokenContext(HANDLE owner){
         ex.TokenIsElevated==ey.TokenIsElevated&&uiA==uiB;
 }
 enum class SupervisorRole { Core, Host };
+// UIAccess is optional for Host input features, never peer identity.
+// Core remains non-UIAccess; neither role may be elevated.
+inline constexpr bool SupervisorRoleTokenAllowed(SupervisorRole role,DWORD ui,bool elevated)noexcept{
+    return !elevated&&(ui==0u||(ui==1u&&role==SupervisorRole::Host));
+}
 inline bool SupervisorRoleToken(HANDLE process,SupervisorRole role)noexcept{
     HANDLE raw{};if(!OpenProcessToken(process,TOKEN_QUERY,&raw))return false;
     input::TabletTrustHandle token(raw);
     DWORD ui{},size{};TOKEN_ELEVATION elevation{};
     return GetTokenInformation(raw,TokenUIAccess,&ui,sizeof(ui),&size)&&size==sizeof(ui)&&
         GetTokenInformation(raw,TokenElevation,&elevation,sizeof(elevation),&size)&&size==sizeof(elevation)&&
-        !elevation.TokenIsElevated&&ui==(role==SupervisorRole::Host?1u:0u);
+        SupervisorRoleTokenAllowed(role,ui,elevation.TokenIsElevated!=0);
 }
 inline bool SupervisorRoleContext(HANDLE owner,SupervisorRole selfRole,SupervisorRole peerRole)noexcept{
     const auto selfProcess=GetCurrentProcess();

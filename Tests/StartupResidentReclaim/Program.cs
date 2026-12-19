@@ -4,6 +4,11 @@ using TouchAssistant.Core;
 
 int checks=0;
 void Check(bool ok,string reason){if(!ok)throw new InvalidOperationException(reason);checks++;}
+const string shippedFamily="8CA9F71E.TouchToys_pjecw6hemym0y";
+Check(FormalPackageIdentity.Matches(shippedFamily),"embedded release family is exact");
+Check(!FormalPackageIdentity.Matches(null)&&!FormalPackageIdentity.Matches("")&&
+    !FormalPackageIdentity.Matches(shippedFamily.ToLowerInvariant())&&
+    !FormalPackageIdentity.Matches("8CA9F71E.TouchToys.SupervisorFunctionalTest_pjecw6hemym0y"),"unknown, differently cased and isolated identities are rejected");
 int totalWait=0,waits=0;
 for(int i=0;i<10;i++){
     int delay=OriginalHostArguments.StartupAdmissionDelay(i);

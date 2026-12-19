@@ -8,6 +8,35 @@ if(args.Contains("--v087")){V087Checks.Run();return;}
 int count = 0;
 void Check(bool condition, string description) { if (!condition) throw new Exception(description); count++; }
 
+{
+    var frame=new PassiveTouchFrames();
+    var events=new List<(uint Id,int Y,bool Down,bool Up)>();
+    int canceled=0;
+    void Record(PassiveTouchContact p,bool d,bool u)=>events.Add((p.Id,p.Y,d,u));
+    void Cancel()=>canceled++;
+    PassiveTouchContact P(uint id,int y,uint tip=1)=>new(id,80,y,tip);
+    frame.Feed(7,new[]{P(0,10),P(2,12)},100,Record,Cancel);
+    frame.Feed(8,new[]{P(0,999,0)},110,Record,Cancel);
+    frame.Feed(7,new[]{P(0,100),P(2,112)},200,Record,Cancel);
+    frame.Feed(7,new[]{P(0,0,0),P(2,125)},220,Record,Cancel);
+    frame.Feed(7,new[]{P(2,0,0)},240,Record,Cancel);
+    Check(canceled==0&&frame.Idle&&events.Count==7&&events[0]==(0u,10,true,false),"passive supports contact ID zero, source isolation and two fingers");
+    Check(events[^2]==(0u,100,false,true)&&events[^1]==(2u,125,false,true),"passive lift retains last physical point and allows slot changes");
+    events.Clear();
+    frame.Feed(7,new[]{P(1,20),P(2,30)},300,Record,Cancel);
+    frame.Feed(7,new[]{P(1,50)},350,Record,Cancel);
+    Check(canceled==1&&events.Count==2&&!frame.Idle,"missing contact cancels, never invents an up");
+    frame.Feed(7,new[]{P(1,70)},370,Record,Cancel);
+    frame.Feed(7,new[]{P(1,0,0)},390,Record,Cancel);
+    Check(events.Count==2&&frame.Idle,"bad sequence remains disarmed until a verified release");
+    frame.Feed(7,new[]{P(1,30),P(2,32)},500,Record,Cancel);
+    frame.Feed(7,new[]{P(1,0,0),P(2,0,0)},1300,Record,Cancel);
+    Check(canceled==2&&frame.Idle&&events.Count==4,"a stale frame cannot finish a gesture");
+    Check(!JsonSerializer.Deserialize<Settings>("{}")!.MultiTouch.GlobalCompatibilityMode&&
+           JsonSerializer.Deserialize<Settings>("{" + "\"MultiTouch\":{\"GlobalCompatibilityMode\":true}}")!.MultiTouch.GlobalCompatibilityMode,
+           "global compatibility is independent and preserves existing normal mode on upgrade");
+}
+
 Check(new Settings().ShowModeSwitchNotifications,"default mode switch reminders enabled");
 Check(JsonSerializer.Deserialize<Settings>("{}")!.ShowModeSwitchNotifications,"old settings inherit enabled mode reminders");
 Check(!JsonSerializer.Deserialize<Settings>("{\"ShowModeSwitchNotifications\":false}")!.ShowModeSwitchNotifications,"explicitly disabled mode reminders persist");
@@ -468,6 +497,36 @@ try{
  using var reader=new StreamReader(zip.GetEntry("summary.json")!.Open());string summary=reader.ReadToEnd();Check(!summary.Contains("PRIVATE-TARGET")&&!summary.Contains("123.456"),"diagnostics excludes actions and coordinates");
  Check(!TouchAssistant.Services.Diagnostics.Redact(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)+"/test").Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),"diagnostic user path redaction");
 }finally{if(File.Exists(diagnosticZip))File.Delete(diagnosticZip);}
+{
+    var preset=PhysicalKeyBinding.CreateXboxWheelPreset();
+    Check(preset.IsXboxWheelPreset&&!preset.Action.Enabled,"default Xbox wheel has a stable ID and remains opt-in");
+    var presetFixtureSettings=new Settings{XboxDefaultsAdded=true,XboxPresetOptInMigrated=true,PhysicalKeys=new(){preset}};
+    preset.Name="My ring menu";preset.Action.Enabled=true;presetFixtureSettings.Normalize();
+    var recovered=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(presetFixtureSettings))!;
+    recovered.Normalize();
+    var restored=recovered.PhysicalKeys.Single();
+    Check(restored.IsXboxWheelPreset&&restored.Name=="My ring menu"&&restored.Action.Enabled,"renaming the preset preserves identity and enabled state across reload");
+    var legacyWheelFixture=PhysicalKeyBinding.CreateXboxWheelPreset();
+    legacyWheelFixture.PresetId=null;legacyWheelFixture.Name="Xbox 环形菜单";legacyWheelFixture.Action.Enabled=true;
+    var prior=new Settings{XboxDefaultsAdded=true,PhysicalKeys=new(){legacyWheelFixture}};prior.Normalize();
+    Check(legacyWheelFixture.IsXboxWheelPreset&&!legacyWheelFixture.Action.Enabled&&prior.PhysicalKeys.Count==1,"legacyWheelFixture Xbox preset keeps prior one-time opt-in migration without a duplicate binding");
+    var custom=PhysicalKeyBinding.CreateXboxWheelPreset();
+    custom.PresetId=null;custom.Name="My custom ring";custom.Action.Enabled=true;
+    var userSettings=new Settings{XboxDefaultsAdded=true,PhysicalKeys=new(){custom}};userSettings.Normalize();
+    Check(!custom.IsXboxWheelPreset&&custom.Action.Enabled,"unidentified custom binding is neither relabeled nor disabled");
+    var timing=new TapSequence();
+    var sample=new MultiTouchRecognizer.Match(2,"Tap",100,100);
+    Check(timing.PendingDeadline==null&&timing.Feed(sample,100,3)==null&&timing.PendingDeadline==100+TapSequence.WindowMilliseconds,"observer can schedule using recognizer deadline");
+    Check(timing.Flush(100+TapSequence.WindowMilliseconds-1)==null&&timing.Flush(100+TapSequence.WindowMilliseconds)?.Gesture=="Tap"&&timing.PendingDeadline==null,"flush consumes the same deadline published to the observer");
+    timing.Feed(sample,1000,2);timing.Reset();
+    Check(timing.PendingDeadline==null&&timing.Flush(10000)==null,"reset does not leave a schedulable deadline");
+}
+foreach(var reportName in new[]{"v086-targeted-test.json","v087-targeted-test.json","smoke-test.json"}){
+    using var report=JsonDocument.Parse(TouchAssistant.Services.SmokeReportMetadata.Serialize(reportName,"0.8.55.0",new{Result="PASS",Version="old-fixture-version"}));
+    Check(report.RootElement.GetProperty("Result").GetString()=="PASS"&&report.RootElement.GetProperty("Version").GetString()=="0.8.55.0"&&
+          report.RootElement.GetProperty("TestCase").GetString()==Path.GetFileNameWithoutExtension(reportName),
+          "smoke report separates running build version and case ID");
+}
 var taps=new TapSequence();
 var tap=new MultiTouchRecognizer.Match(2,"Tap",100,100);
 Check(taps.Feed(tap,0,2)==null&&taps.Flush(399)==null,"tap waits for second when bound");
@@ -593,20 +652,27 @@ Check(optedIn.PhysicalKeys[0].HasActiveXboxAction&&!optedIn.PhysicalKeys[1].HasA
 var revisedDefaults=new Settings();revisedDefaults.Normalize();Check(revisedDefaults.PanelMaterial==PanelMaterial.Mica&&!revisedDefaults.EdgeGestures[2].Enabled,"new defaults use mica and disable bottom edge");
 var ballProfile=new BallAppProfile{Name="Fixture",Target="fixture.exe",Gestures=new(){GestureAction.BuiltIn("TaskView")}};revisedDefaults.BallApps.Add(ballProfile);revisedDefaults.Normalize();Check(ballProfile.Gestures.Count==13&&ballProfile.Gestures[0].Command=="TaskView"&&revisedDefaults.Gestures[0]!=ballProfile.Gestures[0],"ball app profile normalizes without sharing global actions");
 revisedDefaults.PhysicalKeys.First(b=>b.Source=="Xbox").WheelConfirmWithA=true;var persistedDefaults=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(revisedDefaults))!;persistedDefaults.Normalize();Check(persistedDefaults.BallApps[0].Target=="fixture.exe"&&persistedDefaults.PhysicalKeys.First(b=>b.Source=="Xbox").WheelConfirmWithA==true,"ball app binding and per-binding confirmation persist");
+Check(BallActions.FromDirection(0)==BallActionId.Up&&BallActions.FromDirection(7)==BallActionId.UpLeft&&
+      BallActions.FromDirection(8)==BallActionId.None&&BallActions.FromDirection(-1)==BallActionId.None,"wheel direction admission excludes center and sentinels");
+Check((int)BallActionId.Tap==8&&(int)BallActionId.DoubleTap==9&&(int)BallActionId.TripleTap==10&&
+      (int)BallActionId.Drag==11&&(int)BallActionId.Hold==12&&Settings.Defaults().Count==GestureSettingsDefaults.BallActionCount,
+      "built-in ball action IDs preserve old serialized positions");
+Check(BallActions.FromTapCount(0)==BallActionId.None&&BallActions.FromTapCount(3)==BallActionId.TripleTap&&
+      BallActions.FromTapCount(2)==BallActionId.DoubleTap,"touch and Xbox use the same named tap mapping");
 var centerTaps=new GamepadCenterTaps();
 Check(GamepadCenterTaps.MapsToCenter(true,-1,-1,0x1000),"unselected Xbox wheel accepts A as a dot gesture");
 Check(!GamepadCenterTaps.MapsToCenter(false,-1,-1,0x1000)&&!GamepadCenterTaps.MapsToCenter(true,2,-1,0x1000)&&!GamepadCenterTaps.MapsToCenter(true,-1,2,0x1000),"touch-open and direction selection retain ordinary confirmation");
 Check(!GamepadCenterTaps.MapsToCenter(true,-1,-1,0x3000)&&!GamepadCenterTaps.MapsToCenter(true,-1,-1,0),"B wins and holding A cannot start a second gesture");
-Check(centerTaps.Press(10,600)==0&&centerTaps.IsHeld&&centerTaps.TakeDue(309)==0,"A down starts visual press without firing a click");
-Check(centerTaps.Release(70,500)==0&&!centerTaps.IsHeld&&centerTaps.TakeDue(569)==0&&centerTaps.TakeDue(570)==GamepadCenterTaps.Single&&centerTaps.TakeDue(900)==0,"single click waits after release and fires only once");
-Check(centerTaps.Press(1000,600)==0&&centerTaps.Release(1050,500)==0&&centerTaps.Press(1300,600)==0&&centerTaps.Release(1360,500)==0&&centerTaps.TakeDue(1550)==0&&centerTaps.TakeDue(1860)==GamepadCenterTaps.Double,"double click extends from second release");
-Check(centerTaps.Press(2000,600)==0&&centerTaps.Release(2050,500)==0&&centerTaps.Press(2300,600)==0&&centerTaps.Release(2340,500)==0&&centerTaps.Press(2350,600)==0&&centerTaps.Release(2400,500)==GamepadCenterTaps.Triple&&centerTaps.TakeDue(3000)==0,"third release fires triple immediately with no timer duplicate");
-Check(centerTaps.Press(3100,600)==0&&centerTaps.TakeDue(3699)==0&&centerTaps.TakeDue(3700)==GamepadCenterTaps.Hold&&!centerTaps.IsHeld&&centerTaps.Release(4000,500)==0,"hold fires at the dot threshold and release cannot add a click");
-Check(centerTaps.Press(4200,450)==0&&centerTaps.Release(4700,500)==GamepadCenterTaps.Hold&&centerTaps.TakeDue(5300)==0,"release after threshold handles a late hold timer");
-Check(centerTaps.Press(5400,600)==0&&centerTaps.Release(5450,500)==0&&centerTaps.Press(5650,600)==0&&centerTaps.TakeDue(5950)==0&&centerTaps.TakeDue(6250)==GamepadCenterTaps.Hold,"a second press held long supersedes the pending short click");
-Check(centerTaps.Press(6400,500)==0&&centerTaps.Press(6499,500)==0&&centerTaps.Deadline==6900&&centerTaps.TakeDue(6900)==GamepadCenterTaps.Hold,"repeated down sample does not extend or restart hold");
-centerTaps.Press(7000,400);centerTaps.Reset();Check(!centerTaps.IsHeld&&centerTaps.Deadline==null&&centerTaps.Release(7200,500)==0&&centerTaps.TakeDue(8000)==0,"cancellation or disconnect clears visual press and timers");
-Check(centerTaps.Press(8100,600)==0&&centerTaps.Release(8150,450)==0&&centerTaps.TakeDue(8600)==GamepadCenterTaps.Single,"reopened wheel starts a fresh click sequence");
+Check(centerTaps.Press(10,600)==BallActionId.None&&centerTaps.IsHeld&&centerTaps.TakeDue(309)==BallActionId.None,"A down starts visual press without firing a click");
+Check(centerTaps.Release(70,500)==BallActionId.None&&!centerTaps.IsHeld&&centerTaps.TakeDue(569)==BallActionId.None&&centerTaps.TakeDue(570)==BallActionId.Tap&&centerTaps.TakeDue(900)==BallActionId.None,"single click waits after release and fires only once");
+Check(centerTaps.Press(1000,600)==BallActionId.None&&centerTaps.Release(1050,500)==BallActionId.None&&centerTaps.Press(1300,600)==BallActionId.None&&centerTaps.Release(1360,500)==BallActionId.None&&centerTaps.TakeDue(1550)==BallActionId.None&&centerTaps.TakeDue(1860)==BallActionId.DoubleTap,"double click extends from second release");
+Check(centerTaps.Press(2000,600)==BallActionId.None&&centerTaps.Release(2050,500)==BallActionId.None&&centerTaps.Press(2300,600)==BallActionId.None&&centerTaps.Release(2340,500)==BallActionId.None&&centerTaps.Press(2350,600)==BallActionId.None&&centerTaps.Release(2400,500)==BallActionId.TripleTap&&centerTaps.TakeDue(3000)==BallActionId.None,"third release fires triple immediately with no timer duplicate");
+Check(centerTaps.Press(3100,600)==BallActionId.None&&centerTaps.TakeDue(3699)==BallActionId.None&&centerTaps.TakeDue(3700)==BallActionId.Hold&&!centerTaps.IsHeld&&centerTaps.Release(4000,500)==BallActionId.None,"hold fires at the dot threshold and release cannot add a click");
+Check(centerTaps.Press(4200,450)==BallActionId.None&&centerTaps.Release(4700,500)==BallActionId.Hold&&centerTaps.TakeDue(5300)==BallActionId.None,"release after threshold handles a late hold timer");
+Check(centerTaps.Press(5400,600)==BallActionId.None&&centerTaps.Release(5450,500)==BallActionId.None&&centerTaps.Press(5650,600)==BallActionId.None&&centerTaps.TakeDue(5950)==BallActionId.None&&centerTaps.TakeDue(6250)==BallActionId.Hold,"a second press held long supersedes the pending short click");
+Check(centerTaps.Press(6400,500)==BallActionId.None&&centerTaps.Press(6499,500)==BallActionId.None&&centerTaps.Deadline==6900&&centerTaps.TakeDue(6900)==BallActionId.Hold,"repeated down sample does not extend or restart hold");
+centerTaps.Press(7000,400);centerTaps.Reset();Check(!centerTaps.IsHeld&&centerTaps.Deadline==null&&centerTaps.Release(7200,500)==BallActionId.None&&centerTaps.TakeDue(8000)==BallActionId.None,"cancellation or disconnect clears visual press and timers");
+Check(centerTaps.Press(8100,600)==BallActionId.None&&centerTaps.Release(8150,450)==BallActionId.None&&centerTaps.TakeDue(8600)==BallActionId.Tap,"reopened wheel starts a fresh click sequence");
 var menuCycle=new GamepadMenuSelection();var longCycle=new GamepadTriggerState();
 for(int cycle=0;cycle<100;cycle++){long t=cycle*2000;Check(!longCycle.Feed(true,"LongPress",t)&&longCycle.Feed(true,"LongPress",t+600),"long press can reopen repeatedly");Check(menuCycle.Feed(2,0,false)==-1&&menuCycle.Feed(-1,0,false)==2,"direction-release confirms immediately while opener is held");Check(!longCycle.Feed(true,"LongPress",t+900),"held opener cannot retrigger selected action");longCycle.Feed(false,"LongPress",t+1000);menuCycle.Reset();Check(menuCycle.Feed(-1,0,false)==-1,"cancelled session cannot invoke stale direction");}
 Check(menuCycle.Feed(4,0,true)==-1&&menuCycle.Feed(-1,0,true)==-1&&menuCycle.Feed(-1,0x1000,true)==4,"A mode does not confirm on direction release");menuCycle.Feed(6,0,false);Check(menuCycle.Feed(-1,0x3000,false)==-2&&menuCycle.Feed(-1,0,false)==-1,"cancel wins simultaneous A/B and discards selection");

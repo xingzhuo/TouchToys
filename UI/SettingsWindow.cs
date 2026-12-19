@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using TouchAssistant.Models;
+using GestureSettingsDefaults=TouchAssistant.Core.GestureSettingsDefaults;
 using TouchAssistant.Services;
 using TouchAssistant.Native;
 
@@ -63,6 +64,9 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel? edgesBacking;
     private StackPanel edges => edgesBacking ??= new(){Spacing=16,Padding=new Thickness(0)};
     private StackPanel? compatibilityOptionsPanel,wideRangeOptionsPanel,automationBacking;
+    private ToggleSwitch? edgeCompatibilitySwitch;
+    private bool ForceEdgeCompatibility=>!backend.InputAccess||(store.Value.MultiTouch.Enabled&&store.Value.MultiTouch.GlobalCompatibilityMode);
+    private bool ShowEffectiveEdgeCompatibility=>ForceEdgeCompatibility||store.Value.MultiTouch.TransparentEdgeMode;
     private StackPanel automation => automationBacking ??= new(){Spacing=16,Padding=new Thickness(28,0,28,28)};
     private StackPanel? arkBacking;
     private StackPanel ark => arkBacking ??= new(){Spacing=16,Padding=new Thickness(0)};
@@ -336,7 +340,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         if(gamepadSticky!=null)gamepadSticky.Child=null;
         compatibilityOptionsPanel?.Children.Clear();
         gamepadScroll=null;gamepadSticky=null;gamepadStickyName=null;gamepadStickyActions=null;
-        gamepadLayoutName=null;gamepadLayoutPicker=null;compatibilityOptionsPanel=null;wideRangeOptionsPanel=null;automationBacking=null;
+        gamepadLayoutName=null;gamepadLayoutPicker=null;compatibilityOptionsPanel=null;wideRangeOptionsPanel=null;edgeCompatibilitySwitch=null;automationBacking=null;
         gamepadPageBacking=null;physicalKeysBacking=null;appearanceBacking=null;floatingBacking=null;
         gesturesBacking=null;multiTouchBacking=null;edgesBacking=null;arkBacking=null;
         dialStyleBacking=null;dialToolsBacking=null;bubbleTabsBacking=null;
@@ -505,6 +509,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         diagnostics.Children.Add(Ui.Button("查看日志",()=>{try{System.IO.Directory.CreateDirectory(Diagnostics.DirectoryPath);SystemControl.Launch(Diagnostics.DirectoryPath);}catch(Exception e){diagnosticStatus.Text=e.Message;}}));
         diagnostics.Children.Add(Ui.Button("导出诊断包",async()=>{using var activity=Ui.EnterHostWork();if(activity==null)return;try{var snapshot=System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(store.Value))!;string currentStatus=backend.DiagnosticStatus,note=description.Text;string path=await System.Threading.Tasks.Task.Run(()=>Diagnostics.ExportDefault(snapshot,currentStatus,note));if(Ui.HostExitStarted)return;diagnosticStatus.Text=TouchAssistant.Services.Localization.T("已导出：")+path+"。检查后作为附件反馈即可。";diagnosticExport=path;if(!diagnosticTesting){try{SystemControl.Launch(System.IO.Path.GetDirectoryName(path)!);}catch(Exception openError){Diagnostics.Error(openError,"Diagnostics.OpenFolder");diagnosticStatus.Text+=" 文件夹未能自动打开，可复制上方路径。";}}}catch(Exception e){diagnosticError=e;Diagnostics.Error(e,"Diagnostics.Export");diagnosticStatus.Text=TouchAssistant.Services.Localization.T("导出失败：")+e.Message;}}));basic.Children.Add(Ui.Card(diagnostics));
         basic.Children.Add(Ui.Text($"TouchToys V{AppVersion.Display} · 夜冷星灼", 14));
+        basic.Children.Add(new HyperlinkButton { Content=TouchAssistant.Services.Localization.T("xingzhuo1989@live.cn"), NavigateUri = new Uri("mailto:xingzhuo1989@live.cn"), Padding = new Thickness(0), MinHeight = 44 });
         basic.Children.Add(Ui.Text("QQ群：329323576",14));
         basic.Children.Add(Ui.Button("恢复默认设置", async () =>
         {
@@ -754,7 +759,8 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     {
         if(closed)return;
         if(!DispatcherQueue.HasThreadAccess){DispatcherQueue.TryEnqueue(SyncSwitches);return;}
-        if(compatibilityOptionsPanel!=null)SetCompatibilityOptionsVisible(compatibilityOptionsPanel,store.Value.MultiTouch.TransparentEdgeMode||!backend.InputAccess);
+        if(edgeCompatibilitySwitch!=null)edgeCompatibilitySwitch.IsEnabled=!ForceEdgeCompatibility;
+        if(compatibilityOptionsPanel!=null)SetCompatibilityOptionsVisible(compatibilityOptionsPanel,ShowEffectiveEdgeCompatibility);
         syncingSwitches=true;
         try{for(int i=switchBindings.Count-1;i>=0;i--){var binding=switchBindings[i];if(!binding.TryGetTarget(out var control)||!switchReaders.TryGetValue(control,out var read)){switchBindings.RemoveAt(i);continue;}bool value=read();if(control.IsOn!=value)control.IsOn=value;}}
         finally{syncingSwitches=false;}
@@ -1057,7 +1063,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
             enabled.Toggled+=(_,_)=>{binding.Action.Enabled=enabled.IsOn;store.Save();};
             Grid.SetColumn(enabled,2);bindingHeader.Children.Add(enabled);header=bindingHeader;
         }
-        bool presetXboxWheel=binding.Source=="Xbox"&&binding.Name=="XBOX手柄环形菜单";
+        bool presetXboxWheel=binding.IsXboxWheelPreset;
         var card=new Expander{Header=header,Content=panel,IsExpanded=physicalExpansion.GetValueOrDefault(binding,!presetXboxWheel),HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
         card.Expanding+=(_,_)=>physicalExpansion[binding]=true;card.Collapsed+=(_,_)=>physicalExpansion[binding]=false;return card;
     }
@@ -1536,11 +1542,18 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         int generation=++gestureEditorGeneration;
         multiTouch.Children.Clear();var options=EditedGestures;var expansion=gestureExpansion.GetOrCreateValue(options);gestureProfileHost.Content=ProfilePicker(false);
         multiTouch.Children.Add(SettingToggle("启用全局手势",()=>store.Value.MultiTouch.Enabled,v=>store.Value.MultiTouch.Enabled=v));
+        bool forcedCompatibility=backend.RuntimeAvailable&&!backend.InputAccess;
+        var globalCompatibility=new ToggleSwitch{Header=Localization.T("兼容模式"),IsEnabled=!forcedCompatibility,
+            IsOn=store.Value.MultiTouch.GlobalCompatibilityMode||forcedCompatibility};
+        BindSwitch(globalCompatibility,()=>store.Value.MultiTouch.GlobalCompatibilityMode||forcedCompatibility,
+            value=>store.Value.MultiTouch.GlobalCompatibilityMode=value);
+        multiTouch.Children.Add(Ui.Card(globalCompatibility));
+        multiTouch.Children.Add(Ui.Description("不支持 UIAccess 时自动使用。兼容模式只识别手势，前台应用仍会收到触摸；边缘手势也会使用兼容触发。",12));
         AddSlider("匹配严格度（30 宽松 — 90 严格）",options.MatchStrictness,90,1,"",v=>options.MatchStrictness=v,30,multiTouch);
         AddSlider("最大手指间距（任意两指起点）",options.MaxSpacing,3000,1,"DIP",v=>options.MaxSpacing=v,40,multiTouch);
         multiTouch.Children.Add(SettingToggle("长按松手执行",()=>options.HoldOnRelease,v=>options.HoldOnRelease=v));
         AddSlider("长按时间",options.HoldSeconds,3,.01,"秒",v=>options.HoldSeconds=v,.1,multiTouch);
-        multiTouch.Children.Add(Ui.Description("各指需在 220 毫秒内落下；同一屏幕、最后一指松开后触发。支持双击、三击，连击间隔 400 毫秒；滑动支持上、下、左、右。",12));
+        multiTouch.Children.Add(Ui.Description(Localization.T("各指需在 220 毫秒内落下；同一屏幕、最后一指松开后触发。支持双击、三击，连击间隔 {0} 毫秒；滑动支持上、下、左、右。",TouchAssistant.Core.TapSequence.WindowMilliseconds),12));
 
 
         multiTouch.Children.Add(Ui.Description("单指仅支持长按和自定义形状。按所选手指数同时落下，每指分别显示和识别轨迹，支持一指点击、另一指滑动；鼠标仍可描绘共同中心轨迹。允许少量形状偏差。形状保留方向，松开最后一指后触发。",12));
@@ -1550,7 +1563,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
             var heading=RemovableHeader(BindingTitle(),()=>{options.Bindings.Remove(binding);expansion.Remove(binding);store.Save();BuildMultiTouch();},out var title);
             FrameworkElement BuildGroup(){
             var content=new StackPanel{Spacing=8};
-                var panel=new StackPanel{Spacing=8};var nameBox=new TextBox{Header=Localization.T("手势名称"),PlaceholderText=Localization.T("{0} 指 · {1}",binding.Fingers,Localization.T(Label(binding.Gesture))),Text=binding.Name=="自定义形状"?"":binding.Name,MaxLength=40};nameBox.TextChanged+=(_,_)=>{binding.Name=nameBox.Text;title.Text=BindingTitle();ScheduleSave();};panel.Children.Add(nameBox);var count=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,Header = TouchAssistant.Services.Localization.T("手指数"),ItemsSource=new[]{1,2,3,4,5},SelectedItem=binding.Fingers};
+                var panel=new StackPanel{Spacing=8};var nameBox=new TextBox{Header=Localization.T("手势名称"),PlaceholderText=Localization.T("{0} 指 · {1}",binding.Fingers,Localization.T(Label(binding.Gesture))),Text=binding.Name=="自定义形状"?"":binding.Name,MaxLength=40};nameBox.TextChanged+=(_,_)=>{binding.Name=nameBox.Text;title.Text=BindingTitle();ScheduleSave();};panel.Children.Add(nameBox);var count=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,Header = TouchAssistant.Services.Localization.T("手指数"),ItemsSource=Enumerable.Range(1,GestureSettingsDefaults.MaxTouchContacts).ToArray(),SelectedItem=binding.Fingers};
                 var kinds=MultiTouchSettings.Gestures.Where(k=>MultiTouchSettings.Allowed(binding.Fingers,k)).ToArray();
                 var gesture=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,Header = TouchAssistant.Services.Localization.T("手势"),ItemsSource=kinds.Select(k=>Localization.T(Label(k))).ToArray(),SelectedIndex=Array.IndexOf(kinds,binding.Gesture)};
                 void Update(int fingers,string kind){
@@ -1572,7 +1585,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
             return content;}
             var groupEditor=new Expander{Header=heading,Content=expansion.GetValueOrDefault(binding,true)?BuildGroup():null,IsExpanded=expansion.GetValueOrDefault(binding,true),HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};groupEditor.Expanding+=(_,_)=>{expansion[binding]=true;groupEditor.Content??=BuildGroup();};groupEditor.Collapsed+=(_,_)=>{expansion[binding]=false;groupEditor.Content=null;};multiTouch.Children.Add(groupEditor);
         }
-        multiTouch.Children.Add(Ui.Button("添加手势绑定",()=>{for(int fingers=1;fingers<=5;fingers++)foreach(var kind in MultiTouchSettings.Gestures.Where(k=>k!="Custom"&&MultiTouchSettings.Allowed(fingers,k)))if(!options.Bindings.Any(b=>b.Fingers==fingers&&b.Gesture==kind)){options.Bindings.Add(new(){Fingers=fingers,Gesture=kind});store.Save();BuildMultiTouch();return;}options.Bindings.Add(new(){Fingers=1,Gesture="Custom"});store.Save();BuildMultiTouch();}));
+        multiTouch.Children.Add(Ui.Button("添加手势绑定",()=>{for(int fingers=1;fingers<=GestureSettingsDefaults.MaxTouchContacts;fingers++)foreach(var kind in MultiTouchSettings.Gestures.Where(k=>k!="Custom"&&MultiTouchSettings.Allowed(fingers,k)))if(!options.Bindings.Any(b=>b.Fingers==fingers&&b.Gesture==kind)){options.Bindings.Add(new(){Fingers=fingers,Gesture=kind});store.Save();BuildMultiTouch();return;}options.Bindings.Add(new(){Fingers=1,Gesture="Custom"});store.Save();BuildMultiTouch();}));
     }
     internal void CheckV0822Settings(){ShowPageForCapture(8);foreach(var editor in gamepadPage.Children.OfType<Expander>().Where(e=>e.Header is FrameworkElement h&&h.Tag is string name&&store.Value.Gamepad.Controls.Any(c=>c.Name==name))){editor.IsExpanded=true;var body=(StackPanel)editor.Content!;var style=body.Children.OfType<Expander>().Single(e=>Equals(e.Header,"样式设置"));int index=body.Children.IndexOf(style);if(index<1||!body.Children.Take(index).Any(e=>e is Border or ResponsivePair))throw new InvalidOperationException("功能设置不在样式之前");style.IsExpanded=true;}ShowPageForCapture(5);if(CurrentPage is not ScrollViewer wrapper||wrapper.Content is not SettingsTabs tabs||tabs.Items.Count!=2)throw new InvalidOperationException("键盘和TT触摸板未分离");tabs.SelectedIndex=1;}
     internal async System.Threading.Tasks.Task CheckV0821Settings()
@@ -1646,8 +1659,8 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         compatibilityOptions.Children.Add(Ui.Text("顶部触发区宽度",18));
         AddSlider("左上触发区宽度",store.Value.CompatibilityLeftWidth,50,1,"%",v=>store.Value.CompatibilityLeftWidth=v,5,dimensionsAndOpacity);
         AddSlider("右上触发区宽度",store.Value.CompatibilityRightWidth,50,1,"%",v=>store.Value.CompatibilityRightWidth=v,5,dimensionsAndOpacity);
-        AddSlider("顶部触发区高度",store.Value.CompatibilityTopHeight,128,1,"DIP",v=>store.Value.CompatibilityTopHeight=v,1,dimensionsAndOpacity);
-            AddSlider("底部触发区高度",store.Value.CompatibilityBottomHeight,128,1,"DIP",v=>store.Value.CompatibilityBottomHeight=v,1,dimensionsAndOpacity);
+        AddSlider("顶部触发区高度",store.Value.CompatibilityTopHeight,GestureSettingsDefaults.CompatibilityHeightMaxDip,1,"DIP",v=>store.Value.CompatibilityTopHeight=v,GestureSettingsDefaults.CompatibilityHeightMinDip,dimensionsAndOpacity);
+            AddSlider("底部触发区高度",store.Value.CompatibilityBottomHeight,GestureSettingsDefaults.CompatibilityHeightMaxDip,1,"DIP",v=>store.Value.CompatibilityBottomHeight=v,GestureSettingsDefaults.CompatibilityHeightMinDip,dimensionsAndOpacity);
         dimensionsAndOpacity.Children.Add(Ui.Description("从屏幕上边缘向下增加高度，左右顶部触发区同时生效。",12));
     }
 #if DEBUG
@@ -1682,16 +1695,19 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     {
         edges.Children.Clear();
         var compatibilityOptions=new StackPanel{Spacing=8,Visibility=Visibility.Collapsed};
-        edges.Children.Add(SettingToggle("兼容模式",()=>store.Value.MultiTouch.TransparentEdgeMode||!backend.InputAccess,v=>{store.Value.MultiTouch.TransparentEdgeMode=v;SetCompatibilityOptionsVisible(compatibilityOptions,v||!backend.InputAccess);}));
+        var compatSwitch=new ToggleSwitch{Header=Localization.T("兼容模式"),IsOn=ShowEffectiveEdgeCompatibility,IsEnabled=!ForceEdgeCompatibility};
+        BindSwitch(compatSwitch,()=>ShowEffectiveEdgeCompatibility,v=>{if(!ForceEdgeCompatibility)store.Value.MultiTouch.TransparentEdgeMode=v;});
+        edgeCompatibilitySwitch=compatSwitch;
+        edges.Children.Add(Ui.Card(compatSwitch));
         compatibilityOptionsPanel=compatibilityOptions;
         edges.Children.Add(compatibilityOptions);
-        SetCompatibilityOptionsVisible(compatibilityOptions,store.Value.MultiTouch.TransparentEdgeMode||!backend.InputAccess);
+        SetCompatibilityOptionsVisible(compatibilityOptions,ShowEffectiveEdgeCompatibility);
         edges.Children.Add(Ui.Description("不支持UIACCESS时自动使用兼容模式，使用透明触发条触发。",12));
         edges.Children.Add(SettingToggle("启用顶部屏幕边缘手势",()=>store.Value.IsEdgeGroupEnabled(1,4),v=>store.Value.SetEdgeGroupEnabled(v,1,4)));
         edges.Children.Add(Ui.Description("屏幕顶部边缘手势如影响标题栏拖动，可尝试先横向拖动。",12));
         edges.Children.Add(SettingToggle("启用底部屏幕边缘手势",()=>store.Value.IsEdgeGroupEnabled(2),v=>{store.Value.SetEdgeGroupEnabled(v,2);}));
         edges.Children.Add(SettingToggle("显示全面屏指示器",()=>store.Value.ShowBottomIndicator,v=>{store.Value.ShowBottomIndicator=v;store.Save();}));
-        wideRangeOptionsPanel=new StackPanel{Spacing=6,Visibility=store.Value.MultiTouch.TransparentEdgeMode||!backend.InputAccess?Visibility.Collapsed:Visibility.Visible};
+        wideRangeOptionsPanel=new StackPanel{Spacing=6,Visibility=ShowEffectiveEdgeCompatibility?Visibility.Collapsed:Visibility.Visible};
         wideRangeOptionsPanel.Children.Add(SettingToggle("扩大触发范围",()=>store.Value.MultiTouch.EdgeCompatibilityMode,v=>store.Value.MultiTouch.EdgeCompatibilityMode=v));
         wideRangeOptionsPanel.Children.Add(Ui.Description("仅扩大顶部触发范围，底部范围保持不变。",12));
         edges.Children.Add(wideRangeOptionsPanel);

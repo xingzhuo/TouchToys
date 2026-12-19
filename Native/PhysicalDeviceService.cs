@@ -62,7 +62,6 @@ internal sealed class PhysicalDeviceService:IDisposable
     // Press bindings that are prefixes of a longer chord wait briefly so the
     // longer chord can win instead of firing A and AB together.
     readonly System.Collections.Generic.Dictionary<(uint,PhysicalKeyBinding),long> chordPending=new();
-    const int ChordSettleMilliseconds=140;
     readonly System.Collections.Generic.Dictionary<(uint,PhysicalKeyBinding),Action> releases=new();
     readonly Core.GamepadNavigationState[] navigation=Enumerable.Range(0,4).Select(_=>new Core.GamepadNavigationState()).ToArray();
     object? navigationContext;int navigationOwner=-1;
@@ -94,7 +93,7 @@ internal sealed class PhysicalDeviceService:IDisposable
             if(controller==null&&!eventFault&&!xinputUnavailable){
                 xinputActive=true;
                 Diagnostics.Event("PhysicalKeys.Xbox","XInput compatibility source active");
-                poll.Interval=TimeSpan.FromMilliseconds(1);
+                poll.Interval=TimeSpan.FromMilliseconds(Core.GamepadTiming.XInputFirstSampleMs);
                 poll.Start();
             }
         }
@@ -183,7 +182,7 @@ internal sealed class PhysicalDeviceService:IDisposable
                         if(down){
                             if(!chordPending.ContainsKey(key))chordPending[key]=now;
                             if(supersetDown){chordPending.Remove(key);continue;}
-                            if(now-chordPending[key]<ChordSettleMilliseconds){Due(chordPending[key]+ChordSettleMilliseconds);continue;}
+                            if(now-chordPending[key]<Core.GamepadTiming.ChordSettleMs){Due(chordPending[key]+Core.GamepadTiming.ChordSettleMs);continue;}
                             chordPending.Remove(key);
                         }else if(chordPending.Remove(key,out _)){
                             if(binding.XboxTrigger=="Press"&&!supersetDown&&triggers.TryGetValue(key,out var pendingTrigger)&&pendingTrigger.Feed(true,binding.XboxTrigger,now,(int)(binding.HoldSeconds*1000))){
@@ -202,9 +201,9 @@ internal sealed class PhysicalDeviceService:IDisposable
             }
             if(!connected[0]&&!connected[1]&&!connected[2]&&!connected[3])xboxBindings.Clear();
             poll.Stop();
-            if(xinputActive)Due(Environment.TickCount64+(anyConnected?40:500));
+            if(xinputActive)Due(Environment.TickCount64+(anyConnected?Core.GamepadTiming.XInputConnectedPollMs:Core.GamepadTiming.XInputDiscoveryPollMs));
             if((controller!=null||xinputActive)&&deadline is long due){
-                poll.Interval=TimeSpan.FromMilliseconds(Math.Max(1,due-Environment.TickCount64));
+                poll.Interval=TimeSpan.FromMilliseconds(Math.Max(Core.GamepadTiming.MinimumScheduleMs,due-Environment.TickCount64));
                 poll.Start();
             }
         }catch(Exception error){

@@ -2040,6 +2040,7 @@
       }
     },
     {
+      "PresetId": "xbox-wheel",
       "Source": "Xbox",
       "GamepadButtons": 197376,
       "PenGesture": "Click",
@@ -2050,7 +2051,7 @@
       "Name": "XBOX\u624B\u67C4\u73AF\u5F62\u83DC\u5355",
       "Keys": [],
       "Action": {
-        "Enabled": true,
+        "Enabled": false,
         "Kind": 1,
         "Command": "Wheel",
         "Keys": [],

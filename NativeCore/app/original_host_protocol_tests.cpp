@@ -64,16 +64,12 @@ int wmain(int argc,wchar_t** argv){
         TabletTrustHandle fallback(CreateEventW(nullptr,TRUE,FALSE,nullptr));
         if(!fallback||CoreFallbackSignalSet(fallback.h)||!SetEvent(fallback.h)||!CoreFallbackSignalSet(fallback.h))return 113;
     }
-    if(SelectFormalBootAdmission(true,true,false,true,true,true,true)!=BootAdmission::WaitForDesktop||
-       SelectFormalBootAdmission(true,true,false,false,true,true,true)!=BootAdmission::WaitForDesktop||
-       SelectFormalBootAdmission(true,true,true,false,true,true,true)!=BootAdmission::BrokerHost||
-       SelectFormalBootAdmission(true,true,true,true,true,true,true)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(true,true,true,false,true,false,true)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(true,true,false,true,false,true,true)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(false,true,false,true,true,true,true)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(true,false,true,false,true,true,true)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(true,true,false,true,true,true,false)!=BootAdmission::Ordinary||
-       SelectFormalBootAdmission(true,true,true,false,true,true,false)!=BootAdmission::Ordinary)return 120;
+    if(SelectFormalBootAdmission(true,true,false,true,true)!=BootAdmission::WaitForDesktop||
+       SelectFormalBootAdmission(true,true,true,true,true)!=BootAdmission::Ordinary||
+       SelectFormalBootAdmission(true,true,false,false,true)!=BootAdmission::Ordinary||
+       SelectFormalBootAdmission(false,true,false,true,true)!=BootAdmission::Ordinary||
+       SelectFormalBootAdmission(true,false,false,true,true)!=BootAdmission::Ordinary||
+       SelectFormalBootAdmission(true,true,false,true,false)!=BootAdmission::Ordinary)return 120;
     using Activation=OriginalActivationResult;
     if(ResolveFormalStartupHost(Activation::Legacy,true)!=Activation::OrdinaryResidentOnSettingsClose||
        ResolveFormalStartupHost(Activation::FallbackResidentApproved,true)!=Activation::OrdinaryResidentOnSettingsClose||
@@ -148,12 +144,16 @@ int wmain(int argc,wchar_t** argv){
         if(length<MAX_PATH&&path.capacity()>=MAX_PATH)return 92;
         std::wprintf(L"Image path length=%zu oldCapacity=%zu newCapacity=%zu\n",path.size(),reference.capacity(),path.capacity());
     }
-    if(!SupervisorRoleToken(GetCurrentProcess(),SupervisorRole::Core)||
-       SupervisorRoleToken(GetCurrentProcess(),SupervisorRole::Host)||
-       SupervisorRoleToken(nullptr,SupervisorRole::Core)||
-       !SupervisorRoleContext(GetCurrentProcess(),SupervisorRole::Core,SupervisorRole::Core)||
-       SupervisorRoleContext(GetCurrentProcess(),SupervisorRole::Core,SupervisorRole::Host))return 93;
-    std::puts("PASS: non-UIAccess role, wrong role and unreadable token refusal.");
+    using Role=SupervisorRole;
+    if(!SupervisorRoleTokenAllowed(Role::Host,0,false)||!SupervisorRoleTokenAllowed(Role::Host,1,false)||
+       !SupervisorRoleTokenAllowed(Role::Core,0,false)||SupervisorRoleTokenAllowed(Role::Core,1,false)||
+       SupervisorRoleTokenAllowed(Role::Host,0,true)||SupervisorRoleTokenAllowed(Role::Host,1,true)||
+       SupervisorRoleTokenAllowed(Role::Core,0,true)||SupervisorRoleTokenAllowed(Role::Host,2,false)||
+       !SupervisorRoleToken(GetCurrentProcess(),Role::Core)||!SupervisorRoleToken(GetCurrentProcess(),Role::Host)||
+       SupervisorRoleToken(nullptr,Role::Core)||SupervisorRoleToken(nullptr,Role::Host)||
+       !SupervisorRoleContext(GetCurrentProcess(),Role::Core,Role::Host)||
+       !SupervisorRoleContext(GetCurrentProcess(),Role::Host,Role::Core))return 93;
+    std::puts("PASS: ordinary Host/Core token transitions, optional Host UIAccess, elevated/unreadable token refusal.");
     {
         CoreControlPipe pipe;
         const auto name=CoreControlPipeName()+L".test."+std::to_wstring(GetCurrentProcessId())+L"."+std::to_wstring(GetTickCount64());

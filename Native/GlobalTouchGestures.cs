@@ -108,6 +108,8 @@ internal sealed partial class GlobalTouchGestures : IDisposable
     private long singleTime;
     private bool singleCandidate;
     internal bool IsActive=>Volatile.Read(ref registered);
+    private volatile bool stopping;
+    internal bool ReleasedForPassive=>!stopping&&!IsActive&&!releaseUnconfirmed&&!stopping;
     public string Status {get;private set;}="全局触摸手势未启用";
     public event Action<GestureAction,Win32.POINT>? Trigger;
     public event Action<bool>? AvailabilityChanged;
@@ -120,10 +122,10 @@ internal sealed partial class GlobalTouchGestures : IDisposable
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
         DesktopVisibility.Changed+=InputDesktopChanged;TabletRuntime.Changed+=InputDesktopChanged;
     }
-    private MultiTouchSettings Snapshot(){var copy=JsonSerializer.Deserialize<MultiTouchSettings>(JsonSerializer.Serialize(TouchAssistant.Services.ApplicationBindings.Gestures(store.Value)))!;copy.Enabled=store.Value.MultiTouch.Enabled;copy.EdgeEnabled=!store.Value.MultiTouch.TransparentEdgeMode&&HasAccess()&&store.Value.IsEdgeGroupEnabled(0,1,2,3,4);copy.EdgeCompatibilityMode=store.Value.MultiTouch.EdgeCompatibilityMode;return copy;}
+    private MultiTouchSettings Snapshot(){var copy=JsonSerializer.Deserialize<MultiTouchSettings>(JsonSerializer.Serialize(TouchAssistant.Services.ApplicationBindings.Gestures(store.Value)))!;bool passive=CompatibilityRequested(store.Value.MultiTouch);copy.Enabled=store.Value.MultiTouch.Enabled&&!passive;copy.GlobalCompatibilityMode=passive;copy.EdgeEnabled=!passive&&!store.Value.MultiTouch.TransparentEdgeMode&&HasAccess()&&store.Value.IsEdgeGroupEnabled(0,1,2,3,4);copy.EdgeCompatibilityMode=store.Value.MultiTouch.EdgeCompatibilityMode;return copy;}
     private void StoreSettingsChanged(){if(store.ChangesInclude(SettingsChangeScope.GestureRelay))Changed();}
     private void ForegroundBindings(nint h)=>Changed();
-    private string SettingsStamp()=>JsonSerializer.Serialize(new{Gestures=TouchAssistant.Services.ApplicationBindings.Gestures(store.Value),store.Value.MultiTouch.Enabled,store.Value.MultiTouch.EdgeEnabled,store.Value.MultiTouch.EdgeCompatibilityMode,store.Value.MultiTouch.TransparentEdgeMode,Edges=store.Value.EdgeGestures,Bottom=TouchAssistant.Services.ApplicationBindings.Bottom(store.Value)});
+    private string SettingsStamp()=>JsonSerializer.Serialize(new{Gestures=TouchAssistant.Services.ApplicationBindings.Gestures(store.Value),store.Value.MultiTouch.Enabled,store.Value.MultiTouch.EdgeEnabled,store.Value.MultiTouch.EdgeCompatibilityMode,store.Value.MultiTouch.TransparentEdgeMode,store.Value.MultiTouch.GlobalCompatibilityMode,Edges=store.Value.EdgeGestures,Bottom=TouchAssistant.Services.ApplicationBindings.Bottom(store.Value)});
     private void Changed(){bottomBound=TouchAssistant.Services.ApplicationBindings.Bottom(store.Value).Enabled&&TouchAssistant.Services.ApplicationBindings.Bottom(store.Value).Kind!=ActionKind.None;string stamp=SettingsStamp();if(stamp==settingsStamp)return;settingsStamp=stamp;lock(gate)pending=Snapshot();if(window!=0)PostMessage(window,0x8001,0,0);}
     private void DisplayChanged(object? sender,EventArgs e){if(window!=0)PostMessage(window,0x8004,0,0);}
     private void InputDesktopChanged(){if(window!=0)PostMessage(window,0x8006,0,0);}
@@ -148,7 +150,10 @@ internal sealed partial class GlobalTouchGestures : IDisposable
         }
     }
     private static bool Packaged{get{try{return Windows.ApplicationModel.Package.Current!=null;}catch{return false;}}}
-    internal static bool HasAccess(){if(!OpenProcessToken(GetCurrentProcess(),8,out var token))return false;try{return GetTokenInformation(token,26,out int access,4,out _)&&access!=0;}finally{CloseHandle(token);}}
+    internal static bool CompatibilityRequested(MultiTouchSettings options)=>options.Enabled&&(options.GlobalCompatibilityMode||!HasAccess());
+    private static readonly Lazy<bool> accessToken=new(ReadAccessToken);
+    internal static bool HasAccess()=>accessToken.Value;
+    private static bool ReadAccessToken(){if(!OpenProcessToken(GetCurrentProcess(),8,out var token))return false;try{return GetTokenInformation(token,26,out int access,4,out _)&&access!=0;}finally{CloseHandle(token);}}
     private void Configure()
     {
         CancelBottom();
@@ -183,10 +188,11 @@ internal sealed partial class GlobalTouchGestures : IDisposable
     }
     private void Stop()
     {
+        stopping=true;
+        bool wasRegistered=registered;
         try{
         CancelBottom();
         StopHeartbeat();
-        bool wasRegistered=registered;
         if(registered){bool released=UnregisterPointerInputTarget(window,2);if(!released)releaseUnconfirmed=true;Diagnostics.Event("TouchRelay.Stop",$"Unregister={released}; Suspended={suspended}; DesktopPaused={desktopPaused}; Recovering={recovering}");registered=false;}
         if(active.Count>0){
             if(!desktopPaused&&!DesktopVisibility.Locked&&InputDesktopState.CanInteract()){var cancel=active.Values.Select(t=>{t.Info.pointerFlags=0x48000;return t;}).ToArray();injectionStage="cancel";if(!SendTracked(cancel))releaseUnconfirmed=true;}
@@ -194,9 +200,11 @@ internal sealed partial class GlobalTouchGestures : IDisposable
         }
         active.Clear();physical.Clear();edgeContacts.Clear();edgeReserved=false;tapSequence.Reset();lastFrame=null;recognizer.Reset();shapes.Reset();singleCandidate=false;
         
-        if(wasRegistered)ui.TryEnqueue(()=>{if(!disposed)AvailabilityChanged?.Invoke(false);});
+
         if(wasRegistered||suspended||desktopPaused)Status=Localization.T(desktopPaused?"系统权限确认期间已暂停输入接管":suspended?"锁屏或休眠期间已暂停全局手势":"全局触摸手势未启用");
-        }finally{touchLatency.Exit();}
+        }catch{releaseUnconfirmed=true;throw;}
+        finally{try{touchLatency.Exit();}finally{stopping=false;}}
+        if(wasRegistered||options.GlobalCompatibilityMode)ui.TryEnqueue(()=>{if(!disposed)AvailabilityChanged?.Invoke(false);});
     }
     private void Fail(string reason,bool retry=false)
     {
@@ -265,7 +273,7 @@ internal sealed partial class GlobalTouchGestures : IDisposable
         var binding=options.Bindings.FirstOrDefault(b=>b.Action.Enabled&&b.Fingers==match.Fingers&&b.Gesture==match.Gesture);
         if(binding==null||binding.Action.Kind==ActionKind.None)return;
         var location=new Win32.POINT((int)Math.Round(match.X*dpi),(int)Math.Round(match.Y*dpi));
-        ui.TryEnqueue(()=>{if(!disposed&&store.Value.MultiTouch.Enabled)Trigger?.Invoke(binding.Action,location);});
+        ui.TryEnqueue(()=>{if(!disposed&&store.Value.MultiTouch.Enabled&&!CompatibilityRequested(store.Value.MultiTouch))Trigger?.Invoke(binding.Action,location);});
     }
     private static bool ForwardFrame(Dictionary<uint,Touch> state,Touch[] frame,Func<Touch[],bool> send,Dictionary<uint,Touch>? scratch=null,Touch[][]? packets=null)
     {
@@ -292,9 +300,14 @@ internal sealed partial class GlobalTouchGestures : IDisposable
     internal async System.Threading.Tasks.Task CheckAccessGuardAsync()
     {
         if(HasAccess())return; // Never start desktop redirection in smoke tests.
-        store.Value.MultiTouch.Enabled=true;store.Save();
-        for(int i=0;i<30&&store.Value.MultiTouch.Enabled;i++)await System.Threading.Tasks.Task.Delay(100);
-        if(store.Value.MultiTouch.Enabled||!Status.Contains("UIAccess"))throw new InvalidOperationException("UIAccess 不可用时未明确停用全局手势。");
+        var enabled=store.Value.MultiTouch.Enabled;
+        try{
+            store.Value.MultiTouch.Enabled=true;store.Save();
+            await System.Threading.Tasks.Task.Delay(100);
+            var route=Snapshot();
+            if(!store.Value.MultiTouch.Enabled||!route.GlobalCompatibilityMode||route.Enabled||route.EdgeEnabled||IsActive)
+                throw new InvalidOperationException("UIAccess 不可用时应保留全局手势设置，只选择兼容模式。");
+        }finally{store.Value.MultiTouch.Enabled=enabled;store.Save();}
     }
     internal static void CheckRelay()
     {
@@ -377,7 +390,7 @@ internal sealed partial class GlobalTouchGestures : IDisposable
                 if(cancelled||physical.Count==0){EmitPanel(current with{Phase=cancelled?EdgePhase.Cancel:EdgePhase.End});panelSwipe=null;}
             }
             if(options.Enabled&&!guardEdgeSequence&&!sequenceInvalid&&!bottomStarted&&!topStarted&&!panelConsumed){
-                if(custom!=null&&now>=cooldown){tapSequence.Reset();cooldown=now+650;var location=new Win32.POINT((int)Math.Round(shapes.EndCenter.X*scale),(int)Math.Round(shapes.EndCenter.Y*scale));ui.TryEnqueue(()=>{if(!disposed&&store.Value.MultiTouch.Enabled)Trigger?.Invoke(custom.Action,location);});}
+                if(custom!=null&&now>=cooldown){tapSequence.Reset();cooldown=now+650;var location=new Win32.POINT((int)Math.Round(shapes.EndCenter.X*scale),(int)Math.Round(shapes.EndCenter.Y*scale));ui.TryEnqueue(()=>{if(!disposed&&store.Value.MultiTouch.Enabled&&!CompatibilityRequested(store.Value.MultiTouch))Trigger?.Invoke(custom.Action,location);});}
                 else if(result is {} match){DispatchMatch(tapSequence.Displaced(match,now),tapScale);tapScale=scale;int maximum=options.Bindings.Any(b=>b.Action.Enabled&&b.Fingers==match.Fingers&&b.Gesture=="TripleTap"&&b.Action.Kind!=ActionKind.None)?3:options.Bindings.Any(b=>b.Action.Enabled&&b.Fingers==match.Fingers&&b.Gesture=="DoubleTap"&&b.Action.Kind!=ActionKind.None)?2:1;DispatchMatch(tapSequence.Feed(match,now,maximum),scale);}
             }
             else if(guardEdgeSequence||sequenceInvalid||panelConsumed||bottomStarted||topStarted)tapSequence.Reset();

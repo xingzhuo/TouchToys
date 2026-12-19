@@ -11,6 +11,7 @@ internal static class ApplicationBindings
     public static bool Matches(string? target){if(string.IsNullOrWhiteSpace(target))return false;Refresh();return WindowCatalog.MatchesTarget(target,targets);}
     public static BallAppProfile? BallProfile(Settings settings)=>settings.BallApps.FirstOrDefault(p=>Matches(p.Target));
     public static List<GestureAction> BallGestures(Settings settings)=>BallProfile(settings)?.Gestures??settings.Gestures;
+    internal static GestureAction BallGesture(Settings settings,Core.BallActionId action)=>BallGestures(settings)[(int)action];
     public static ArkProfile Ark(Settings settings)=>settings.ArkProfiles.FirstOrDefault(p=>Matches(p.Target))??settings.ArkProfiles[0];
     public static ArkOptions ArkOptions(Settings settings)=>Ark(settings).Options!;
     public static DialSettings Dial(Settings settings)=>settings.DialApps.FirstOrDefault(p=>Matches(p.Target))?.Options??settings.Dial;

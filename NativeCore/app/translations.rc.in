@@ -2,4 +2,4 @@
 // localization: @localization_hash@
 // defaults: @defaults_hash@
 101 RCDATA "@CMAKE_CURRENT_SOURCE_DIR@/../Assets/Localization.tsv"
-102 RCDATA "@CMAKE_CURRENT_SOURCE_DIR@/app/default_settings.json"
+102 RCDATA "@generated_defaults@"

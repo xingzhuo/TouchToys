@@ -7,7 +7,15 @@
 #include <numbers>
 #include <optional>
 #include "custom_action.h"
+#include "gesture_settings_defaults.h"
 namespace touchtoys::input {
+using BallActionId = gesture_defaults::BallActionId;
+inline constexpr int BallSlot(BallActionId action) noexcept {return static_cast<int>(action);}
+inline constexpr BallActionId BallTapAction(int taps) noexcept {
+    return taps<=0?BallActionId::None:taps==1?BallActionId::Tap:taps==2?BallActionId::DoubleTap:BallActionId::TripleTap;
+}
+static_assert(BallSlot(BallActionId::Tap)==gesture_defaults::BallDirectionCount);
+static_assert(BallSlot(BallActionId::Hold)+1==gesture_defaults::BallActionCount);
 struct BallBinding {
     bool enabled{};
     std::wstring command,label,icon,iconPath,iconFont=L"Segoe Fluent Icons";
@@ -19,16 +27,16 @@ struct BallConfig {
     bool enabled=true,mouse=true,cancelOutside=false,shakeToClose=true,confirmWithA=false;
     double size=58,holdMs=200,cancelRadius=2,opacity=1,idleOpacity=.2,idleMs=2000;
     std::optional<POINT> position;
-    std::array<BallBinding,13> actions{};
+    std::array<BallBinding,gesture_defaults::BallActionCount> actions{};
     BallConfig() {
         constexpr const wchar_t* names[]={L"TaskView",L"ControlCenter",L"NextApp",L"AppSettings",L"Desktop",L"ArkToggle",L"PreviousApp",L"VirtualDial",L"ControlCenter",L"",L"",L"Move",L"Wheel"};
-        for(size_t i=0;i<actions.size();++i) {
+        static_assert(std::size(names)==gesture_defaults::BallActionCount);for(size_t i=0;i<actions.size();++i) {
             actions[i].command=names[i];actions[i].enabled=*names[i]!=0;
             actions[i].custom=DecodeCustom(actions[i].enabled,1,names[i],{});
         }
     }
 };
-struct BallProfile {std::wstring target;std::array<BallBinding,13> actions;};
+struct BallProfile {std::wstring target;std::array<BallBinding,gesture_defaults::BallActionCount> actions;};
 inline unsigned BallTextColor(std::wstring_view color) noexcept {
     if(color.size()!=7 || color[0]!=L'#') return 0xffffff;
     unsigned result=0;for(wchar_t c:color.substr(1)) {
@@ -48,7 +56,7 @@ inline double BallOpacity(const BallConfig& c,uint64_t now,uint64_t activity,boo
 }
 inline int BallDirection(double x,double y) noexcept {
     if(!std::isfinite(x)||!std::isfinite(y)) return -1;
-    return int(std::floor((std::atan2(x,-y)*180/std::numbers::pi+382.5)/45))%8;
+    return int(std::floor((std::atan2(x,-y)*180/std::numbers::pi+382.5)/45))%gesture_defaults::BallDirectionCount;
 }
 inline POINT BallConstrain(POINT p,RECT r,double scale,double radius=110) noexcept {
     if(!std::isfinite(scale)||scale<=0||r.right<=r.left||r.bottom<=r.top) return p;
@@ -76,7 +84,7 @@ public:
     bool Wheel() const noexcept {return wheel_;}
     bool Moving() const noexcept {return moving_;}
     int Selected() const noexcept {return selected_;}
-    void SelectWheel(int direction) noexcept {if(wheel_ && !pressed_ && direction>=0 && direction<8) selected_=direction;}
+    void SelectWheel(int direction) noexcept {if(wheel_ && !pressed_ && direction>=0 && direction<gesture_defaults::BallDirectionCount) selected_=direction;}
     void EnterMove() noexcept {moving_=pressed_;armed_=!pressed_;consumed_=pressed_;CloseWheel();}
     void OpenWheel(RECT screen) noexcept {
         if(wheel_) return;
@@ -100,9 +108,9 @@ public:
     }
     template<class Emit> void Tick(uint64_t now,Emit emit) {
         if(pressed_ && !wheel_ && !moving_ && !consumed_ && now>=started_ && double(now-started_)>=holdMs_) {
-            consumed_=true;taps_=0;deadline_=0;emit(12);
+            consumed_=true;taps_=0;deadline_=0;emit(BallSlot(BallActionId::Hold));
         } else if(!pressed_ && taps_ && now>=deadline_) {
-            const int n=taps_;taps_=0;deadline_=0;emit(7+n);
+            const int n=taps_;taps_=0;deadline_=0;emit(BallSlot(BallTapAction(n)));
         }
     }
     template<class Emit> bool Down(POINT p,uint64_t now,Emit emit) {
@@ -118,7 +126,7 @@ public:
     template<class Emit> void Move(POINT p,Emit emit) {
         if(!pressed_) return;
         if(!wheel_ && !moving_ && !consumed_ && Distance(p,start_)>12) {
-            consumed_=true;taps_=0;deadline_=0;emit(11);
+            consumed_=true;taps_=0;deadline_=0;emit(BallSlot(BallActionId::Drag));
         }
         if(moving_) center_={p.x-offset_.x,p.y-offset_.y};
         else if(wheel_) {
@@ -134,7 +142,7 @@ public:
         if(wheel_) {
             const int slot=selected_;CloseWheel();if(slot>=0) emit(slot);
         } else if(!consumed_) {
-            if(++taps_==3) {taps_=0;deadline_=0;emit(10);}
+            if(++taps_==3) {taps_=0;deadline_=0;emit(BallSlot(BallActionId::TripleTap));}
             else deadline_=now+doubleClick;
         }
     }

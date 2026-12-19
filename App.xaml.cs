@@ -71,7 +71,7 @@ public partial class App : Application
     private EdgeKind? activeEdge;
     private bool settingsActive, scannerActive,reopeningSettings;
     private GlobalTouchGestures? touchGestures;
-    internal string TouchGestureStatus=>touchGestures?.Status??"全局触摸手势未启用";
+    internal string TouchGestureStatus=>edgeGesture?.PassiveTouchStatus??touchGestures?.Status??"全局触摸手势未启用";
     internal string DiagnosticStatus=>$"Touch={TouchGestureStatus}; ControlCenter={center?.IsOpen==true}; Stage={switcher?.IsOpen==true}; Overview={overview?.IsOpen==true}; Dial={dial?.IsVisible==true}; MediaPlaying={system.IsPlaying}; WifiAvailable={system.HasWifi}; BluetoothAvailable={system.HasBluetooth}; EdgePolicy={SystemEdgePolicy.Status}";
     private SystemInputControl? inputControl;
     internal SystemInputControl InputControl {get{if(inputControl==null){inputControl=new SystemInputControl(store.StorageDirectory);if(!isSmokeTest)inputControl.BindSettings(store);}return inputControl;}}
@@ -969,7 +969,7 @@ public partial class App : Application
 #else
         ball = new FloatingBall(store);
 #endif
-        ball.WheelVisibilityChanged+=()=>physicalDevices?.RefreshNavigation(); ball.Trigger += index => _ = Execute(index);ball.GamepadTrigger+=index=>{var action=ApplicationBindings.BallGestures(store.Value)[index];_=Execute(action,external:true);};
+        ball.WheelVisibilityChanged+=()=>physicalDevices?.RefreshNavigation(); ball.Trigger += index => _ = Execute(index);ball.GamepadTrigger+=index=>{var action=ApplicationBindings.BallGesture(store.Value,index);_=Execute(action,external:true);};
         if(!ContinueStartup())return;
         StartupMemorySample("ball");
         MarkStartup("ball");
@@ -1029,6 +1029,7 @@ public partial class App : Application
         StartupMemorySample("global gestures");
         MarkStartup("global gestures");
         touchGestures.Trigger+=(action,origin)=>_=Execute(action,origin,true);
+        edgeGesture.AttachPassiveGlobalTouch(()=>touchGestures?.ReleasedForPassive==true,(action,origin)=>_=Execute(action,origin,true));
         touchGestures.AvailabilityChanged+=active=>edgeGesture.SetGlobalTop(active);
         touchGestures.PanelGesture+=swipe=>{if(!DesktopVisibility.Locked)HandleControlGesture(swipe);};
         touchGestures.BottomSwipe+=HandleBottomSwipe;
@@ -1560,7 +1561,7 @@ public partial class App : Application
         DispatchHostAsync(Run,inline:true);
         return ()=>DispatchHost(()=>{released=true;if(!exiting)close?.Invoke();close=null;},inline:true);
     }
-    private async Task Execute(int index){if(exiting)return;await Execute(ApplicationBindings.BallGestures(store.Value)[index]);}
+    private async Task Execute(Core.BallActionId action){if(exiting)return;await Execute(ApplicationBindings.BallGesture(store.Value,action));}
     private async Task Execute(GestureAction action,Win32.POINT? triggerOrigin=null,bool gestureSummon=false,bool external=false,EdgeKind? compatibilityEntry=null,bool gamepadWheel=false)
     {
         using var activity=actionWork.Enter();
@@ -2230,7 +2231,7 @@ public partial class App : Application
 #endif
 #if DEBUG
     private void SettingsUtf8LoadCheck(){
-        string report=Path.Combine(AppContext.BaseDirectory,"settings-utf8-load-check.json");
+        const string report="settings-utf8-load-check.json";
         try{
             var source=new Settings();source.Normalize();
             source.Launchers.Add(new(){Name="fixture",Target="fixture.exe"});
@@ -2266,8 +2267,8 @@ public partial class App : Application
                 actual.Value.ShowSystemStatusBadge=!actual.Value.ShowSystemStatusBadge;actual.Save();
                 if(scope!=SettingsChangeScope.Badge)throw new InvalidOperationException("Change detection baseline mismatch: "+scope);
             }
-            File.WriteAllText(report,System.Text.Json.JsonSerializer.Serialize(new{Result="PASS",Rows=rows,Scope="Badge"}));
-        }catch(Exception error){Environment.ExitCode=1;File.WriteAllText(report,System.Text.Json.JsonSerializer.Serialize(new{Result="FAIL",Error=error.ToString()}));}
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,report,AppVersion.Current,new{Result="PASS",Rows=rows,Scope="Badge"});
+        }catch(Exception error){Environment.ExitCode=1;SmokeReportMetadata.Write(AppContext.BaseDirectory,report,AppVersion.Current,new{Result="FAIL",Error=error.ToString()});}
         finally{Exit();}
     }
 #endif
@@ -3249,7 +3250,7 @@ public partial class App : Application
             HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Begin,origin,0,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Update,origin,80,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.End,origin,80,0));await Task.Delay(400);if(overview?.IsOpen==true)throw new InvalidOperationException("低模糊度松手未关闭。");
             HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Begin,origin,0,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Update,origin,110,0));await Task.Delay(150);CaptureUi(overview!,"overview-progress-v087");HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.End,origin,110,0));await Task.Delay(400);if(overview?.IsOpen!=true)throw new InvalidOperationException("短行程没有保留列表。");overview.Hide();await Task.Delay(350);
             GlobalTouchGestures.CheckRelay();
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v087-targeted-test.json"),System.Text.Json.JsonSerializer.Serialize(new{Result="PASS",Version="0.8.7",RetainedChecks=launcherOnly?"Earlier pass: two-finger paths; launcher order; media fixture; Dial selection":"",Checks="Multi-select picker/search retention; 3-second indicator; scrolling hint; bottom short-distance blur commit; simulated relay",Camera="Hardware not exercised",SignedRelay="ARM64 device retest required",Timestamp=DateTimeOffset.Now}));
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,"v087-targeted-test.json",AppVersion.Current,new{Result="PASS",RetainedChecks=launcherOnly?"Earlier pass: two-finger paths; launcher order; media fixture; Dial selection":"",Checks="Multi-select picker/search retention; 3-second indicator; scrolling hint; bottom short-distance blur commit; simulated relay",Camera="Hardware not exercised",SignedRelay="ARM64 device retest required",Timestamp=DateTimeOffset.Now});
         }catch(Exception error){Log(error);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v087-targeted-test.json"),error.ToString());Environment.ExitCode=1;}finally{Shutdown();}
     }
     private async Task V086SmokeTest()
@@ -3260,7 +3261,7 @@ public partial class App : Application
             await settings!.CheckGestureEditorAsync(()=>CaptureUi(settings,"custom-gesture-v086"));
             center??=MakeCenter();center.ShowPanel(ball.Center);await Task.Delay(500);
             await center.CheckArtworkAsync(()=>CaptureUi(center,"media-artwork-v086"));
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v086-targeted-test.json"),System.Text.Json.JsonSerializer.Serialize(new{Result="PASS",Version="0.8.6",GestureDrawing="PASS (two simultaneous injected contacts drawn on settings canvas, saved template)",MediaArtwork="PASS (decoded fixture stream and current rounded artwork layout)",SystemThreeFourFinger="NOT RUN: Windows reserves these gestures while its setting is enabled",Timestamp=DateTimeOffset.Now}));
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,"v086-targeted-test.json",AppVersion.Current,new{Result="PASS",GestureDrawing="PASS (two simultaneous injected contacts drawn on settings canvas, saved template)",MediaArtwork="PASS (decoded fixture stream and current rounded artwork layout)",SystemThreeFourFinger="NOT RUN: Windows reserves these gestures while its setting is enabled",Timestamp=DateTimeOffset.Now});
         }catch(Exception error){Log(error);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v086-targeted-test.json"),error.ToString());Environment.ExitCode=1;}
         finally{Shutdown();}
     }
@@ -3336,7 +3337,7 @@ public partial class App : Application
             if(overview.IsOpen)throw new InvalidOperationException("边缘开关关闭后仍然触发。");
             if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--touch-smoke"))await CheckTouchInput();else if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--panel-touch-smoke"))await CheckTouchInput(false);
             var process = System.Diagnostics.Process.GetCurrentProcess();
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(new { Result = "PASS", PanelTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--panel-touch-smoke"||a=="--touch-smoke")?"PASS":"NOT RUN", EdgeTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--touch-smoke")?"PASS":"NOT RUN", MinimizedPreviewProbe=minimizedPreviewProbe, TaskGroupRestore="PASS (owned windows; minimized, moved and closed member)", Version = "0.8.6", GlobalTouchRelay = "PASS (simulated frames, failure rollback, cancellation, UIAccess guard); signed desktop redirection NOT RUN", SettingsNavigation = "PASS (7 sidebar pages, subtabs, add app tab)", Ark = "PASS (stable windows, hold pin, suppression, deletion, fixed coordinates)", BottomEdgeStages = "PASS (48 DIP taskbar routing, 160 DIP cards, cancellation, switch off; actual Shell reveal not exercised)", ShakeToClose="PASS (ball, ark, dial)", DiagnosticExport="PASS (actual button, application summary and logs ZIP)", MediaArtwork="PASS (stream decode, displayed fixture); real media provider NOT RUN", Dial = "PASS (outer-ring double-tap enter/confirm, selection drag, hold/center menu, angular selection, two-finger drag, source position, virtualized editor)", Ball = new { ball.Center.X, ball.Center.Y }, WiredDeleteButtons = wiredDeleteButtons, LoadedIcons = loadedIcons, InstalledApps = installed.Count, ResolvedInstalledAppTargets=installed.FindAll(x=>x.MatchTarget.Length>0).Count, ContinuousScrolling = "PASS", LauncherHighlight = "PASS (exclusive, cleared)", CircleGestures = "PASS (hold, drag, icon rendering)", EdgeGestureRouting = "PASS (top, bottom, cancellation)", Architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), ThemeChanges = "PASS (8 transitions)", Backdrop = center?.BackdropDiagnostics, RotationLockSupported = ShellPreferences.Rotation.Supported, FlightModeReadable = system.FlightMode.HasValue, ColdWorkingSetMB = coldWorkingSet, ColdPrivateMB = coldPrivate, WorkingSetMB = process.WorkingSet64 / 1048576, PrivateMB = process.PrivateMemorySize64 / 1048576, Handles = process.HandleCount, Timestamp = DateTime.Now }));
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,"smoke-test.json",AppVersion.Current,new { Result = "PASS", PanelTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--panel-touch-smoke"||a=="--touch-smoke")?"PASS":"NOT RUN", EdgeTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--touch-smoke")?"PASS":"NOT RUN", MinimizedPreviewProbe=minimizedPreviewProbe, TaskGroupRestore="PASS (owned windows; minimized, moved and closed member)", GlobalTouchRelay = "PASS (simulated frames, failure rollback, cancellation, UIAccess guard); signed desktop redirection NOT RUN", SettingsNavigation = "PASS (7 sidebar pages, subtabs, add app tab)", Ark = "PASS (stable windows, hold pin, suppression, deletion, fixed coordinates)", BottomEdgeStages = "PASS (48 DIP taskbar routing, 160 DIP cards, cancellation, switch off; actual Shell reveal not exercised)", ShakeToClose="PASS (ball, ark, dial)", DiagnosticExport="PASS (actual button, application summary and logs ZIP)", MediaArtwork="PASS (stream decode, displayed fixture); real media provider NOT RUN", Dial = "PASS (outer-ring double-tap enter/confirm, selection drag, hold/center menu, angular selection, two-finger drag, source position, virtualized editor)", Ball = new { ball.Center.X, ball.Center.Y }, WiredDeleteButtons = wiredDeleteButtons, LoadedIcons = loadedIcons, InstalledApps = installed.Count, ResolvedInstalledAppTargets=installed.FindAll(x=>x.MatchTarget.Length>0).Count, ContinuousScrolling = "PASS", LauncherHighlight = "PASS (exclusive, cleared)", CircleGestures = "PASS (hold, drag, icon rendering)", EdgeGestureRouting = "PASS (top, bottom, cancellation)", Architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), ThemeChanges = "PASS (8 transitions)", Backdrop = center?.BackdropDiagnostics, RotationLockSupported = ShellPreferences.Rotation.Supported, FlightModeReadable = system.FlightMode.HasValue, ColdWorkingSetMB = coldWorkingSet, ColdPrivateMB = coldPrivate, WorkingSetMB = process.WorkingSet64 / 1048576, PrivateMB = process.PrivateMemorySize64 / 1048576, Handles = process.HandleCount, Timestamp = DateTime.Now });
         }
         catch (Exception e) { Log(e); File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "smoke-test.json"), e.ToString()); }
         Shutdown();

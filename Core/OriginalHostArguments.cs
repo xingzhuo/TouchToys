@@ -44,7 +44,7 @@ internal static class OriginalHostArguments {
     internal static bool IsStartupBrokerReentry(string[] args)=>args.Length==1&&args[0]==StartupBrokerReentryFlag;
     internal static bool IsStartup(string[] args)=>args.Length==1&&(args[0]==StartupFlag||IsStartupBrokerReentry(args));
     // One finite retry sequence per background startup, at most 60 seconds
-    // before the normal fallback. A UIAccess token failure is not retried here.
+    // before the normal fallback. The startup route does not broker UIAccess.
     internal static int StartupAdmissionDelay(int attempt)=>attempt switch{
         0=>1000,1=>2000,2=>4000,3=>8000,4=>15000,5=>30000,_=>0
     };
@@ -73,7 +73,7 @@ internal static class OriginalHostArguments {
         var normalized=(string[])args.Clone();normalized[0]=Flag;
         // The duplicated transport must come from the verified Core parent.
         // Parsing only proves handle transport; native admission still verifies
-        // signed image, same logon, UIAccess roles and clean predecessor exit.
+        // signed image, same logon, non-elevated roles and clean predecessor exit.
         if(!TryParse(normalized,out var all,out var lease))return false;
         if(lease!=0||all[4]!=0){foreach(var h in all)if(h!=0)CloseHandle(h);if(lease!=0)CloseHandle(lease);return false;}
         handles=all[..4];return true;

@@ -26,12 +26,12 @@ constexpr OriginalActivationResult ResolveFormalStartupHost(OriginalActivationRe
         return ownersAbsent?R::OrdinaryResidentOnSettingsClose:R::Starting;
     return route;
 }
-enum class BootAdmission { Ordinary,WaitForDesktop,BrokerHost };
+enum class BootAdmission { Ordinary,WaitForDesktop };
 constexpr BootAdmission SelectFormalBootAdmission(bool tabletOnly,bool trustedPinAndPath,bool desktopReady,
-    bool uiAccess,bool canWait,bool canBroker,bool guardsAbsent)noexcept{
+    bool canWait,bool guardsAbsent)noexcept{
     if(!tabletOnly||!trustedPinAndPath||!guardsAbsent)return BootAdmission::Ordinary;
     if(!desktopReady)return canWait?BootAdmission::WaitForDesktop:BootAdmission::Ordinary;
-    return !uiAccess&&canBroker?BootAdmission::BrokerHost:BootAdmission::Ordinary;
+    return BootAdmission::Ordinary;
 }
 constexpr bool CoreStartupReady(CoreControlStatus status)noexcept{
     return status==CoreControlStatus::Dormant||status==CoreControlStatus::Active;

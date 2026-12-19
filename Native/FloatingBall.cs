@@ -123,8 +123,8 @@ internal sealed class FloatingBall : IDisposable
 #endif
     }
     private const int Extent = 168;
-    public event Action<int>? Trigger;
-    public event Action<int>? GamepadTrigger;
+    internal event Action<BallActionId>? Trigger;
+    internal event Action<BallActionId>? GamepadTrigger;
     public event Action? WheelVisibilityChanged;
     readonly GamepadMenuSelection gamepadMenu=new();
     readonly GamepadCenterTaps centerTaps=new();
@@ -143,8 +143,8 @@ internal sealed class FloatingBall : IDisposable
 #endif
         if(GamepadCenterTaps.MapsToCenter(gamepadCenterEnabled,direction,selected,pressed)){
             bool wasHeld=centerTaps.IsHeld;
-            int centerAction=centerTaps.Press(Environment.TickCount64,(int)Math.Max(1,appearance.HoldSeconds*1000));
-            if(centerAction!=0){CommitGamepadCenterAction(centerAction);return;}
+            var centerAction=centerTaps.Press(Environment.TickCount64,(int)Math.Max(1,appearance.HoldSeconds*1000));
+            if(centerAction!=BallActionId.None){CommitGamepadCenterAction(centerAction);return;}
             if(!wasHeld&&centerTaps.IsHeld){
                 // Start with the same one-frame easing step as a real press,
                 // so very quick A taps still have visible feedback.
@@ -155,16 +155,16 @@ internal sealed class FloatingBall : IDisposable
         }
         if(direction>=0||(pressed&0x2000)!=0)ClearGamepadCenterTaps();
         else if(centerTaps.IsHeld&&(held&0x1000)==0){
-            int centerAction=centerTaps.Release(Environment.TickCount64,(int)Win32.GetDoubleClickTime());
+            var centerAction=centerTaps.Release(Environment.TickCount64,(int)Win32.GetDoubleClickTime());
             animation.Start();
-            if(centerAction!=0)CommitGamepadCenterAction(centerAction);
+            if(centerAction!=BallActionId.None)CommitGamepadCenterAction(centerAction);
             else ArmGamepadCenterTimer();
             return;
         }
         int action=gamepadMenu.Feed(direction,pressed,ExternalConfirmWithA??store.Value.WheelConfirmWithA);
         if(action==-2){CloseWheel();return;}
         if(direction>=0){Select(direction);Render();}
-        if(action>=0){CloseWheel();GamepadTrigger?.Invoke(action);}
+        if(BallActions.FromDirection(action) is var directionAction&&directionAction!=BallActionId.None){CloseWheel();GamepadTrigger?.Invoke(directionAction);}
     }
     private void ClearGamepadCenterTaps(){
         bool wasHeld=centerTaps.IsHeld;centerTaps.Reset();gamepadCenterTimer.Stop();
@@ -179,18 +179,18 @@ internal sealed class FloatingBall : IDisposable
         gamepadCenterTimer.Start();
     }
     private void GamepadCenterTimerTick(){
-        int action=centerTaps.TakeDue(Environment.TickCount64);
-        if(action!=0)CommitGamepadCenterAction(action);
+        var action=centerTaps.TakeDue(Environment.TickCount64);
+        if(action!=BallActionId.None)CommitGamepadCenterAction(action);
         else ArmGamepadCenterTimer();
     }
-    private void CommitGamepadCenterAction(int index){
+    private void CommitGamepadCenterAction(BallActionId action){
         if(disposed)return;
         animation.Start();
         if(!gamepadCenterEnabled||!IsWheelOpen||selected>=0||DesktopVisibility.Locked||TabletRuntime.Paused){
             ClearGamepadCenterTaps();return;
         }
         CloseWheel();
-        GamepadTrigger?.Invoke(index);
+        GamepadTrigger?.Invoke(action);
     }
     public Win32.POINT Center => center;
 #if HYBRID_ACCEPTANCE_ONLY
@@ -240,8 +240,8 @@ internal sealed class FloatingBall : IDisposable
         StartupProbe("overlay registration and theme subscription");
 #endif
         var queue = DispatcherQueue.GetForCurrentThread();
-        hold = new OverlayTimer(queue); hold.IsRepeating = false; hold.Tick += (_, _) => { if (pressed && !wheel && !gestureConsumed) { gestureConsumed = true; taps = 0; tap?.Stop(); Trigger?.Invoke(12); heldWheel = wheel; Render(); } };
-        tap = new OverlayTimer(queue); tap.IsRepeating = false; tap.Tick += (_, _) => { int n = taps; taps = 0; if (n > 0) Trigger?.Invoke(7 + Math.Min(n, 3)); };
+        hold = new OverlayTimer(queue); hold.IsRepeating = false; hold.Tick += (_, _) => { if (pressed && !wheel && !gestureConsumed) { gestureConsumed = true; taps = 0; tap?.Stop(); Trigger?.Invoke(BallActionId.Hold); heldWheel = wheel; Render(); } };
+        tap = new OverlayTimer(queue); tap.IsRepeating = false; tap.Tick += (_, _) => { int n = taps; taps = 0; if (n > 0) Trigger?.Invoke(BallActions.FromTapCount(n)); };
         gamepadCenterTimer=new OverlayTimer(queue);gamepadCenterTimer.IsRepeating=false;gamepadCenterTimer.Tick+=(_,_)=>GamepadCenterTimerTick();
         idle = new OverlayTimer(queue); idle.IsRepeating = false; idle.Tick += (_, _) => { if (!pressed && !wheel) { isIdle = true; animation?.Start(); } };
         animation = new OverlayTimer(queue); animation.Interval = TimeSpan.FromMilliseconds(16); animation.Tick += Animate;
@@ -693,7 +693,7 @@ internal sealed class FloatingBall : IDisposable
         }
         else if (!wheel && !gestureConsumed && Distance(p, start) > 12)
         {
-            hold.Stop(); tap.Stop(); taps = 0; gestureConsumed = true; Trigger?.Invoke(11);
+            hold.Stop(); tap.Stop(); taps = 0; gestureConsumed = true; Trigger?.Invoke(BallActionId.Drag);
             if (moving) { Move(p); return; }
         }
         else if (wheel)
@@ -718,13 +718,13 @@ internal sealed class FloatingBall : IDisposable
         else if (wheel)
         {
             int action = selected; wheel = false; wheelShield?.Dispose(); wheelShield = null; RestoreWheelAnchor(); selected = -1; animation.Start(); Render();
-            if (action >= 0) Trigger?.Invoke(action);
+            var directionAction=BallActions.FromDirection(action);if(directionAction!=BallActionId.None)Trigger?.Invoke(directionAction);
             
         }
         else if (!gestureConsumed)
         {
             taps++;
-            if (taps == 3) { int n = taps; taps = 0; tap.Stop(); Trigger?.Invoke(7 + n); }
+            if (taps == 3) { int n = taps; taps = 0; tap.Stop(); Trigger?.Invoke(BallActions.FromTapCount(n)); }
             else { tap.Interval = TimeSpan.FromMilliseconds(Win32.GetDoubleClickTime()); tap.Start(); }
         }
         Wake(); Render();

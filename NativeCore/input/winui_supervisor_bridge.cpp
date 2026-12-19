@@ -47,8 +47,7 @@ void SupervisorTestTrace(const wchar_t* stage,DWORD error=0)noexcept{
 #endif
 }
 CoreControlStatus WaitForCoreReady(const std::wstring& core,HANDLE process=nullptr)noexcept{
-    constexpr ULONGLONG timeoutMs=12000;
-    const auto deadline=GetTickCount64()+timeoutMs;
+    const auto deadline=GetTickCount64()+SupervisorTiming::CoreStatusReadyMs;
     CoreControlStatus last=CoreControlStatus::Unavailable;
     CoreControlStatus readyCandidate=CoreControlStatus::Unavailable;
     unsigned readySamples{};
@@ -75,7 +74,7 @@ CoreControlStatus WaitForCoreReady(const std::wstring& core,HANDLE process=nullp
             else{readyCandidate=last;readySamples=1;}
             // Require two stable responses so a just-created message window's
             // initial Dormant value cannot mask a subsequent Starting state.
-            if(readySamples>=2){
+            if(readySamples>=SupervisorTiming::CoreStatusStableSamples){
                 SupervisorTestTrace(L"core-ready",static_cast<DWORD>(last));
                 return last;
             }
@@ -92,12 +91,12 @@ CoreControlStatus WaitForCoreReady(const std::wstring& core,HANDLE process=nullp
             return last;
         }
         if(process){
-            const auto wait=WaitForSingleObject(process,100);
+            const auto wait=WaitForSingleObject(process,SupervisorTiming::CoreStatusRetryMs);
             if(wait==WAIT_FAILED){
                 SupervisorTestTrace(L"core-process-wait-failed",GetLastError());
                 return CoreControlStatus::Unavailable;
             }
-        }else Sleep(100);
+        }else Sleep(SupervisorTiming::CoreStatusRetryMs);
     }
 }
 DefaultRoute ReadStartupSettingsRoute() {
@@ -108,7 +107,7 @@ DefaultRoute ReadStartupSettingsRoute() {
     std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> path(local,CoTaskMemFree);
     return ReadDefaultRoute(std::filesystem::path(local)/L"TouchAssistant"/L"settings.json",true,true);
 }
-OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool canPause=false,bool brokerBootHost=false){
+OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool canPause=false){
     SupervisorTestTrace(L"route.start");
     const auto detached=ProbeGuard(L"Local\\TouchToys.DetachedResidentAdmission.v1");
     const auto supervisor=ProbeGuard(L"Local\\TouchToys.Core.Supervisor.v1");
@@ -128,42 +127,24 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
     const auto process=GetCurrentProcess();
     const auto pin=LoadSupervisorSignerPin();
     const auto host=SupervisorImagePath(process);const auto slash=host.find_last_of(L'\\');
-    const bool unlocked=SessionUnlocked(),uiAccess=SupervisorUIAccess(process);
+    const bool unlocked=SessionUnlocked(),hostToken=SupervisorRoleToken(process,SupervisorRole::Host);
     std::unique_ptr<touchtoys::input::DesktopGate> desktop;
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
     if(boot&&wake==0&&pin&&slash!=host.npos&&detached==GuardPresence::Absent&&
        supervisor==GuardPresence::Absent&&resident==GuardPresence::Absent&&ReadStartupSettingsRoute()==DefaultRoute::TabletCore){
         if(unlocked)desktop=std::make_unique<touchtoys::input::DesktopGate>();
         const bool inputDesktopReady=desktop&&desktop->CanInteract();
-        const auto bootPlan=SelectFormalBootAdmission(true,true,inputDesktopReady,uiAccess,canPause,brokerBootHost,true);
+        const auto bootPlan=SelectFormalBootAdmission(true,true,inputDesktopReady,canPause,true);
         if(bootPlan==BootAdmission::WaitForDesktop){
             SupervisorTestTrace(unlocked?L"boot-wait-input-desktop":L"boot-wait-session");
             return OriginalActivationResult::StartupWait;
         }
-        if(bootPlan==BootAdmission::BrokerHost){
-            // StartupTask can carry a non-UIAccess token. Never promote that
-            // token nor pass Core handles. Ask Windows for the same installed
-            // signed Host by AUMID; the new Host re-enters ordinary trust checks.
-            TabletTrustedImage startupHost(host);
-            if(startupHost.Verify(host,process,pin)&&
-               ProbeGuard(L"Local\\TouchToys.DetachedResidentAdmission.v1")==GuardPresence::Absent&&
-               ProbeGuard(L"Local\\TouchToys.Core.Supervisor.v1")==GuardPresence::Absent&&
-               ProbeGuard(L"Local\\TouchAssistant.3B00E537")==GuardPresence::Absent){
-                PROCESS_INFORMATION child{};
-                if(ActivateFormalRole(SupervisorRole::Host,L"--startup-broker-reentry",host,0,child)){
-                    touchtoys::input::TabletTrustHandle accepted(child.hProcess);
-                    SupervisorTestTrace(L"boot-host-broker-accepted",child.dwProcessId);
-                    return OriginalActivationResult::LaunchRequested;
-                }
-                SupervisorTestTrace(L"boot-host-broker-unavailable",GetLastError());
-            }else SupervisorTestTrace(L"boot-host-broker-not-admitted");
-        }
     }
 #else
-    (void)boot;(void)canPause;(void)brokerBootHost;
+    (void)boot;(void)canPause;
 #endif
-    if(!pin||!uiAccess||!unlocked||slash==host.npos){
-        const DWORD reason=(!pin?1u:0u)|(!uiAccess?2u:0u)|(!unlocked?4u:0u)|(slash==host.npos?8u:0u);
+    if(!pin||!hostToken||!unlocked||slash==host.npos){
+        const DWORD reason=(!pin?1u:0u)|(!hostToken?2u:0u)|(!unlocked?4u:0u)|(slash==host.npos?8u:0u);
         SupervisorTestTrace(L"host-trust-unavailable",reason);
         if(wake==3||supervisor==GuardPresence::Present)return OriginalActivationResult::RecoveryOnly;
         return untrustedFallback;
@@ -233,13 +214,13 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
         SupervisorTestTrace(L"guard-race");return OriginalActivationResult::FallbackResidentApproved;
     }
     const std::wstring arguments(TabletSupervisorFlag);
-    for(unsigned attempt=0;attempt<2;++attempt){
+    for(unsigned attempt=0;attempt<SupervisorTiming::CoreColdStartAttempts;++attempt){
         PROCESS_INFORMATION pi{};
         SupervisorTestTrace(attempt?L"core-create-retry":L"core-create-api-createprocess",attempt);
         if(!RestrictedChild::StartVerifiedNonUiAccessNoInherit(core,arguments,pi)){
             const auto error=GetLastError();SupervisorTestTrace(L"core-create-failed",error);
             if(attempt==0&&ProbeGuard(L"Local\\TouchToys.Core.Supervisor.v1")==GuardPresence::Absent){
-                Sleep(250);continue;
+                Sleep(SupervisorTiming::CoreCreateFailureRetryMs);continue;
             }
             return ResolveTabletCoreLaunchResult(false);
         }
@@ -262,7 +243,7 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
         const bool exited=WaitForSingleObject(child.h,0)==WAIT_OBJECT_0;
         if(exited&&attempt==0&&ProbeGuard(L"Local\\TouchToys.Core.Supervisor.v1")==GuardPresence::Absent){
             SupervisorTestTrace(L"core-early-exit-retry");
-            Sleep(300);continue;
+            Sleep(SupervisorTiming::CoreEarlyExitRetryMs);continue;
         }
         SupervisorTestTrace(L"core-startup-fallback",static_cast<DWORD>(ready));
         return ResolveTabletCoreLaunchResult(false);
@@ -283,7 +264,8 @@ extern "C" __declspec(dllexport) int WINAPI TT_OriginalHostActivateStartupV1(int
     try{
         if((canPause!=0&&canPause!=1)||(brokerBootHost!=0&&brokerBootHost!=1))
             return static_cast<int>(OriginalActivationResult::Rejected);
-        auto route=RouteOriginalActivation(0,true,canPause==1,brokerBootHost==1);
+        // brokerBootHost is retained for ABI compatibility; no token relaunch is needed.
+        auto route=RouteOriginalActivation(0,true,canPause==1);
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
         if(route==OriginalActivationResult::Legacy||route==OriginalActivationResult::FallbackResidentApproved){
             const bool ownersAbsent=ProbeGuard(L"Local\\TouchToys.DetachedResidentAdmission.v1")==GuardPresence::Absent&&
@@ -304,7 +286,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_ValidateManualCoreRequestV1(HWND 
         if(!command||*command!=CoreControlCommand::RequestStandby||!OriginalHostRuntimeEnabled())return 0;
         const auto process=GetCurrentProcess();const auto pin=LoadSupervisorSignerPin();
         touchtoys::input::DesktopGate desktop;
-        if(!pin||!SupervisorUIAccess(process)||!SessionUnlocked()||!desktop.CanInteract())return 0;
+        if(!pin||!SupervisorRoleToken(process,SupervisorRole::Host)||!SessionUnlocked()||!desktop.CanInteract())return 0;
         const auto host=SupervisorImagePath(process);const auto slash=host.find_last_of(L'\\');
         if(slash==host.npos)return 0;
         const auto core=host.substr(0,slash)+L"\\"+std::wstring(CoreImageName);
@@ -319,7 +301,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_ManageDormantCoreV1(int action) n
         if(!OriginalHostRuntimeEnabled()||(action!=3&&action!=4))return 0;
         const auto pin=LoadSupervisorSignerPin();
         const auto process=GetCurrentProcess();touchtoys::input::DesktopGate desktop;
-        if(!pin||!SupervisorUIAccess(process)||!SessionUnlocked()||!desktop.CanInteract()||ReadDevicePosture()!=DevicePosture::Laptop)return 0;
+        if(!pin||!SupervisorRoleToken(process,SupervisorRole::Host)||!SessionUnlocked()||!desktop.CanInteract()||ReadDevicePosture()!=DevicePosture::Laptop)return 0;
         const auto host=SupervisorImagePath(process);const auto slash=host.find_last_of(L'\\');
         if(slash==host.npos)return 0;
         const auto core=host.substr(0,slash)+L"\\"+std::wstring(CoreImageName);
@@ -338,7 +320,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_PrepareResidentHandoffV2(int manu
         const auto pin=LoadSupervisorSignerPin();
         const auto process=GetCurrentProcess();
         touchtoys::input::DesktopGate desktop;
-        if(!pin||!SupervisorUIAccess(process)||!SessionUnlocked()||!desktop.CanInteract())return 0;
+        if(!pin||!SupervisorRoleToken(process,SupervisorRole::Host)||!SessionUnlocked()||!desktop.CanInteract())return 0;
         const auto host=SupervisorImagePath(process);const auto slash=host.find_last_of(L'\\');
         if(slash==host.npos)return 0;
         const auto core=host.substr(0,slash)+L"\\"+std::wstring(CoreImageName);
@@ -361,7 +343,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_PrepareResidentHandoffV2(int manu
             return 0;
         }
         HANDLE waits[]{child->Process(),child->ReadyEvent()};
-        if(WaitForMultipleObjects(2,waits,FALSE,20000)!=WAIT_OBJECT_0+1||
+        if(WaitForMultipleObjects(2,waits,FALSE,SupervisorTiming::CoreHandoffReadyMs)!=WAIT_OBJECT_0+1||
             WaitForSingleObject(child->Process(),0)!=WAIT_TIMEOUT||!SameOwnerUserSession(child->Process())||
             !SupervisorRoleContext(child->Process(),SupervisorRole::Host,SupervisorRole::Core)||
             !touchtoys::input::TabletPathEqual(SupervisorImagePath(child->Process()),core)||!child->ReleaseBootstrapHandles()){
@@ -376,7 +358,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_CancelResidentHandoffV1() noexcep
         std::lock_guard lock(handoffGate);
         if(!residentHandoff)return 0;
         const bool signaled=residentHandoff->RequestStop();
-        const bool exited=signaled&&WaitForSingleObject(residentHandoff->Process(),3000)==WAIT_OBJECT_0;
+        const bool exited=signaled&&WaitForSingleObject(residentHandoff->Process(),SupervisorTiming::CoreHandoffCancellationMs)==WAIT_OBJECT_0;
         bool ignored{};DWORD code{};
         const bool clean=exited&&residentHandoff->Reap(ignored,&code)&&code==0&&residentHandoff->TransportHealthy();
         residentHandoff.reset();handoffPair.reset();return clean?1:0;
@@ -431,11 +413,11 @@ extern "C" __declspec(dllexport) int WINAPI TT_OriginalHostAuthorizeAcceptanceV1
 #endif
 #if TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST
 // A test build must not fall back to legacy activation outside its designated
-// signed UIAccess package. This verifies identity, not input permission.
+// signed functional-test package. This verifies identity, not input permission.
 extern "C" __declspec(dllexport) int WINAPI TT_OriginalHostFunctionalTestIdentityV1() noexcept{
     try{
         const auto process=GetCurrentProcess();
-        if(!OriginalHostRuntimeEnabled(process)||!SupervisorUIAccess(process))return 0;
+        if(!OriginalHostRuntimeEnabled(process)||!SupervisorRoleToken(process,SupervisorRole::Host))return 0;
         const auto pin=LoadSupervisorSignerPin();
         const auto self=SupervisorImagePath(process);const auto slash=self.find_last_of(L'\\');
         if(!pin||slash==self.npos)return 0;
@@ -505,7 +487,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_AuthorizeDetachedResidentV2(HANDL
         // This is bootstrap readiness, not input ownership. Core still exits first.
         if(!desktop.CanInteract()||!SetEvent(ready))return 0;
         HANDLE waits[]{owner,stop};
-        if(WaitForMultipleObjects(2,waits,FALSE,25000)!=WAIT_OBJECT_0||
+        if(WaitForMultipleObjects(2,waits,FALSE,SupervisorTiming::CorePredecessorExitMs)!=WAIT_OBJECT_0||
            WaitForSingleObject(stop,0)!=WAIT_TIMEOUT)return 0;
         // Unique admission while the ordinary host obtains its existing
         // instance, settings writer and input-owner reservations.
@@ -559,7 +541,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_RecoverResidentExitV1(int complet
 // post-process-exit owner checks remain separately mandatory.
 extern "C" __declspec(dllexport) int WINAPI TT_ResidentPreExitReadbackV1() noexcept{
     try{
-        if(!OriginalHostRuntimeEnabled()||!SupervisorUIAccess(GetCurrentProcess())||!SessionUnlocked()){SupervisorTestTrace(L"pre-exit-runtime-session");return 0;}
+        if(!OriginalHostRuntimeEnabled()||!SupervisorRoleToken(GetCurrentProcess(),SupervisorRole::Host)||!SessionUnlocked()){SupervisorTestTrace(L"pre-exit-runtime-session");return 0;}
         touchtoys::input::DesktopGate desktop;
         if(!desktop.CanInteract()||!touchtoys::input::DesktopGate::ProcessReleaseConfirmed()){SupervisorTestTrace(L"pre-exit-desktop");return 0;}
         PWSTR local{};if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)))return 0;

@@ -1,10 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="packaging/StoreIdentity.json" LogicalName="TouchToys.StoreIdentity.json" />
+  </ItemGroup>
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>TouchAssistant</RootNamespace>
-    <Version>0.8.55</Version>
+    <Version>0.8.55.1</Version>
     <AssemblyName>TouchToys</AssemblyName>
     <Product>TouchToys</Product>
     <Title>TouchToys</Title>

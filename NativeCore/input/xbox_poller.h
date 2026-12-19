@@ -15,6 +15,9 @@ struct XboxSample {
     }
 };
 class XboxPoller {
+    // Discovery is throttled per disconnected slot; admitted connected slots
+    // continue to follow their existing caller's cadence.
+    static constexpr uint64_t DisconnectedSlotRetryMs=500;
     std::array<XboxState,XUSER_MAX_COUNT> states_;
     std::array<bool,XUSER_MAX_COUNT> active_{};
     std::array<uint64_t,XUSER_MAX_COUNT> retry_{};
@@ -56,7 +59,7 @@ public:
             XINPUT_STATE state{};
             XboxSample sample;
             if(XInputGetState(i,&state)==ERROR_SUCCESS){sample=XboxSample::From(state.Gamepad);retry_[i]=0;}
-            else retry_[i]=now+500;
+            else retry_[i]=now+DisconnectedSlotRetryMs;
             observe(i,sample);
             Feed(i,sample,bindings,allowed(),navigation(),now,emit,revoke);
         }

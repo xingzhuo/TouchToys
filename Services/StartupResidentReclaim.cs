@@ -12,7 +12,7 @@ internal static class StartupResidentReclaim
     private const string InstanceGuard=@"Local\TouchAssistant.3B00E537";
     private const string CoreGuard=@"Local\TouchToys.Core.Supervisor.v1";
     private const string TransferGuard=@"Local\TouchToys.DetachedResidentAdmission.v1";
-    private const string ProductionFamily="8CA9F71E.TouchToys_pjecw6hemym0y";
+
     private const uint Query=0x1000, Synchronize=0x00100000, Terminate=0x0001, TokenQuery=0x0008;
     private const uint WaitObject=0, WaitTimeout=258;
 
@@ -107,14 +107,14 @@ internal static class StartupResidentReclaim
     internal static bool TryReclaim(Func<bool> finalForward)
     {
         try{
-            if(Package(GetCurrentProcess(),false)!=ProductionFamily||!GuardAbsent(CoreGuard)||!GuardAbsent(TransferGuard))return false;
+            if(!FormalPackageIdentity.Matches(Package(GetCurrentProcess(),false))||!GuardAbsent(CoreGuard)||!GuardAbsent(TransferGuard))return false;
             using var mutex=OpenMutexW(1,false,InstanceGuard); // MUTANT_QUERY_STATE
             if(mutex.IsInvalid||!TryReadOwner(mutex,out var owner)||owner.Process<=0||owner.Thread<=0||
                owner.Process>uint.MaxValue||owner.Thread>uint.MaxValue||owner.Process==Environment.ProcessId)return false;
             using var process=OpenProcess(Query|Synchronize|Terminate,false,(uint)owner.Process);
             if(process.IsInvalid||GetProcessId(process)!=(uint)owner.Process||WaitForSingleObject(process,0)!=WaitTimeout||
                !GetProcessTimes(process,out var creation,out _,out _,out _)||creation<=0||
-               Package(process.DangerousGetHandle(),false)!=ProductionFamily||
+               !FormalPackageIdentity.Matches(Package(process.DangerousGetHandle(),false))||
                Package(process.DangerousGetHandle(),true) is not string package||
                !MatchInstalledImage(process,package)||!SameCallerToken(process))return false;
             var tray=HungTray(owner);

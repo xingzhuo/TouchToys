@@ -1,0 +1,6 @@
+﻿<Project>
+  <!-- Standalone regression harnesses link production .cs files directly. -->
+  <ItemGroup Condition="'@(Compile->WithMetadataValue('Filename', 'Settings'))' != '' Or '@(Compile->WithMetadataValue('Filename', 'GestureGeometry'))' != '' Or '@(Compile->WithMetadataValue('Filename', 'PhysicalGamepadGesture'))' != '' Or '@(Compile->WithMetadataValue('Filename', 'MultiTouchRecognizer'))' != '' Or '@(Compile->WithMetadataValue('Filename', 'PassiveTouchFrames'))' != ''">
+    <Compile Include="$(MSBuildThisFileDirectory)../Core/GestureSettingsDefaults.cs" Link="GestureSettingsDefaults.cs" />
+  </ItemGroup>
+</Project>

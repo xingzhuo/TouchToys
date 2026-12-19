@@ -28,17 +28,60 @@ internal sealed partial class EdgeGesture : IDisposable
     [DllImport("user32")] private static extern nint WindowFromPoint(Win32.POINT point);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void RawTopContact(int phase,int x,int y,uint id);
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopStartV1(nint target);
+    [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopStartV2(nint target);
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopStopV1(nint target);
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern void TT_RawTopResetV1(nint target);
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopConsumeV1(nint target,nint input,RawTopContact receive);
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopMappingV1(nint target,out int orientation,out int sameDisplay);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void RawPassiveFrame(nuint source,nint points,int count,long now);
+    [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)] private static extern int TT_RawTopConsumeV2(nint target,nint input,RawTopContact? top,RawPassiveFrame passive);
     private RawTopContact? rawTopCallback;
+    private RawPassiveFrame? passiveCallback;
+    private PassiveGlobalTouch? passiveGlobal;
+    private Func<bool>? relayStopped;
+    private bool passiveDecoderMissing,passiveSawFrame,rawTopWanted;
+    internal string? PassiveTouchStatus=>!GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch)?null:
+        rawTopUnavailable||passiveDecoderMissing?Services.Localization.T("全局手势兼容模式不可用：未找到支持的触摸屏输入。"):
+        !PassiveRawLive||rawTopWindow==0||!passiveSawFrame?Services.Localization.T("全局手势兼容模式已选用，等待有效的触摸屏输入。"):
+        Services.Localization.T("全局手势兼容模式：识别手势，不拦截触摸。");
+    internal void AttachPassiveGlobalTouch(Func<bool> relayStopped,Action<GestureAction,Win32.POINT> trigger)
+    {
+        if(disposed||passiveGlobal!=null)return;
+        this.relayStopped=relayStopped;
+        passiveGlobal=new(store,dispatch,()=>PassiveRawLive&&rawTopWindow!=0&&!passiveDecoderMissing,PassiveReserved);
+        passiveGlobal.Trigger+=trigger;
+        passiveCallback=OnPassiveFrame;
+        SyncRawTop();
+    }
+    private bool PassiveRequested=>passiveGlobal!=null&&GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch);
+    private bool PassiveRawLive=>PassiveRequested&&!disposed&&!appearanceWork.Closed&&!TabletRuntime.Paused&&!DesktopVisibility.Locked&&!globalTop&&relayStopped?.Invoke()==true;
+    private bool PassiveReserved(Win32.POINT p)
+    {
+        var hit=WindowFromPoint(p);
+        Win32.GetWindowThreadProcessId(hit,out uint owner);
+        if(owner==Environment.ProcessId)return true;
+        foreach(var (h,edge) in windows){
+            if(edge is not (EdgeKind.TopLeft or EdgeKind.TopRight)||!Enabled(edge)||!Win32.GetWindowRect(h,out var r))continue;
+            if(Core.GestureGeometry.TopSwipeNear(p.X,p.Y,r.Left,r.Top,r.Right,r.Bottom))return true;
+        }
+        return false;
+    }
+    private unsafe void OnPassiveFrame(nuint source,nint points,int count,long now)
+    {
+        if(passiveGlobal==null)return;
+        try{
+            if(count<0||count>Core.GestureSettingsDefaults.MaxTouchContacts||(count!=0&&points==0)){passiveGlobal.Reject(source);return;}
+            if(count>0)passiveSawFrame=true;
+            passiveGlobal.Consume(source,new ReadOnlySpan<Core.PassiveTouchContact>(points.ToPointer(),count),now);
+        }catch(Exception error){passiveGlobal.Reset();Services.Diagnostics.Error(error,"GlobalTouch.Compatibility");}
+    }
     private (int Band,int Column,int Samples,long At)? rawTopPosition;
     private long rawTopLastPositionLog;
     private readonly Core.RawTopCalibration rawTopCalibration=new();
     private int rawTopContactRotation;
     private Win32.RECT rawTopCalibrationBounds;
     private nint rawTopWindow,rawTopSink;
+    private bool rawPassiveOnlyTopology,rawTopNeedsPassive;
     private uint rawTopReportStages;
     private bool rawTopUnavailable,rawTopSeen;
     private (EdgeKind Edge,bool Raw,long At)? lastTopActivation;
@@ -146,7 +189,7 @@ internal sealed partial class EdgeGesture : IDisposable
     private int TopWidth(EdgeKind edge,int screenWidth)=>Math.Max(1,(int)Math.Round(screenWidth*(edge==EdgeKind.TopLeft?store.Value.CompatibilityLeftWidth:store.Value.CompatibilityRightWidth)/100));
     private byte RegionAlpha(EdgeKind edge)=>Compatibility?(byte)Math.Clamp(Math.Round(255*store.Value.RegionOpacity((int)edge)),1,255):(byte)1;
     private byte TopAlpha => 1;
-    private bool Compatibility=>store.Value.MultiTouch.TransparentEdgeMode||!GlobalTouchGestures.HasAccess();
+    private bool Compatibility=>store.Value.MultiTouch.TransparentEdgeMode||!GlobalTouchGestures.HasAccess()||GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch);
     internal bool CompatibilityActive=>Compatibility;
     private bool Bound(EdgeKind edge){var action=edge==EdgeKind.Bottom?TouchAssistant.Services.ApplicationBindings.Bottom(store.Value):store.Value.EdgeGestures[(int)edge];return action.Enabled&&action.Kind!=ActionKind.None&&(edge is EdgeKind.Left or EdgeKind.Right||store.Value.MultiTouch.EdgeEnabled);}
     private bool IndicatorCanRun(string key)=>store.Value.ShowBottomIndicator&&!indicatorSuppressed&&store.Value.IndicatorActions.TryGetValue(key,out var action)&&action.Enabled&&action.Kind!=ActionKind.None;
@@ -169,23 +212,31 @@ internal sealed partial class EdgeGesture : IDisposable
     }
     private bool RawTopLive=>!disposed&&!appearanceWork.Closed&&!TabletRuntime.Paused&&!DesktopVisibility.Locked&&lastCompatibility;
     private void StopRawTop(){
+        rawTopWanted=passiveSawFrame=false;
+        passiveGlobal?.Reset();
         StopTopPanel();
         lastTopActivation=null;rawTopSwipe=null;rawTopPosition=null;rawTopLastPositionLog=0;rawTopCalibration.Reset();rawTopContactRotation=0;rawTopEpoch++;rawTopSeen=rawTopActivated=rawTopNearLogged=false;rawTopReportStages=0;var h=rawTopWindow;
         if(h==0)return;
-        try{if(TT_RawTopStopV1(h)==1)rawTopWindow=0;else appearanceFault=true;}
+        try{if(TT_RawTopStopV1(h)==1){rawTopWindow=0;rawPassiveOnlyTopology=false;}else appearanceFault=true;}
         catch(Exception error){appearanceFault=true;TouchAssistant.Services.Diagnostics.Error(error,"EdgeTop.RawStop");}
     }
     private void SyncRawTop(){
-        if(!RawTopLive||!windows.Any(x=>(x.Value is EdgeKind.TopLeft or EdgeKind.TopRight)&&Enabled(x.Value))){
-            StopRawTop();return;
-        }
+        rawTopWanted=RawTopLive&&windows.Any(x=>(x.Value is EdgeKind.TopLeft or EdgeKind.TopRight)&&Enabled(x.Value));
+        bool passive=PassiveRawLive;
+        if(!rawTopWanted&&!passive){StopRawTop();return;}
+        if(rawTopNeedsPassive!=passive){rawTopUnavailable=false;rawTopNeedsPassive=passive;}
+        if(rawPassiveOnlyTopology&&!passive&&rawTopWindow!=0){StopRawTop();rawTopWanted=true;}
         if(rawTopWindow!=0||rawTopUnavailable)return;
         // The Raw Input target is never a hit-test strip and survives strip replacement.
         if(rawTopSink==0)
             rawTopSink=Win32.CreateWindowEx(0,"TouchAssistant.Edge","",0,0,0,0,0,new nint(-3),0,Win32.GetModuleHandle(null),0);
         int status=0;
         try{
-            if(rawTopSink!=0&&(status=TT_RawTopStartV1(rawTopSink))==1){rawTopWindow=rawTopSink;rawTopCallback??=OnRawTopContact;}
+            if(rawTopSink!=0){
+                if(passive){try{status=TT_RawTopStartV2(rawTopSink);}catch(EntryPointNotFoundException){status=TT_RawTopStartV1(rawTopSink);}}
+                else status=TT_RawTopStartV1(rawTopSink);
+            }
+            if(status is 1 or 2){rawTopWindow=rawTopSink;rawPassiveOnlyTopology=status==2;rawTopCallback??=OnRawTopContact;}
             else rawTopUnavailable=true;
         }catch(Exception error) when(error is EntryPointNotFoundException or DllNotFoundException){
             rawTopUnavailable=true;
@@ -638,16 +689,22 @@ internal sealed partial class EdgeGesture : IDisposable
     {
         if(disposed||appearanceWork.Closed)return Win32.DefWindowProc(h,msg,wp,lp);
         if(h==rawTopWindow&&msg==0xff){
-            if(RawTopLive&&rawTopCallback!=null){
+            var top=!rawPassiveOnlyTopology&&rawTopWanted&&RawTopLive?rawTopCallback:null;
+            int? result=null;
+            if(PassiveRawLive&&!passiveDecoderMissing&&passiveCallback!=null){
+                try{result=TT_RawTopConsumeV2(h,lp,top,passiveCallback);}
+                catch(EntryPointNotFoundException){passiveDecoderMissing=true;passiveGlobal?.Reset();}
+            }
+            if(top!=null){
                 if((rawTopReportStages&1)==0){rawTopReportStages|=1;TouchAssistant.Services.Diagnostics.Edge("Top Raw WM_INPUT received");}
-                int result=TT_RawTopConsumeV1(h,lp,rawTopCallback);
-                uint bit=1u<<Math.Clamp(24+result,1,29);
-                if((rawTopReportStages&bit)==0){rawTopReportStages|=bit;TouchAssistant.Services.Diagnostics.Edge($"Top Raw report stage={result}");}
+                int code=result??TT_RawTopConsumeV1(h,lp,top);
+                uint bit=1u<<Math.Clamp(24+code,1,29);
+                if((rawTopReportStages&bit)==0){rawTopReportStages|=bit;TouchAssistant.Services.Diagnostics.Edge($"Top Raw report stage={code}");}
             }
             return Win32.DefWindowProc(h,msg,wp,lp);
         }
         if(h==rawTopWindow&&msg==0xfe){
-            StopTopPanel(TopInput.Raw);TT_RawTopResetV1(h);lastTopActivation=null;rawTopSwipe=null;rawTopPosition=null;rawTopLastPositionLog=0;rawTopCalibration.Reset();rawTopContactRotation=0;rawTopEpoch++;rawTopSeen=rawTopActivated=rawTopNearLogged=false;rawTopReportStages=0;dispatch.TryEnqueue(Update);
+            passiveSawFrame=false;passiveGlobal?.Reset();StopTopPanel(TopInput.Raw);TT_RawTopResetV1(h);lastTopActivation=null;rawTopSwipe=null;rawTopPosition=null;rawTopLastPositionLog=0;rawTopCalibration.Reset();rawTopContactRotation=0;rawTopEpoch++;rawTopSeen=rawTopActivated=rawTopNearLogged=false;rawTopReportStages=0;dispatch.TryEnqueue(Update);
             return 0;
         }
         // The decorative indicator/hint windows must never take touch input away
@@ -666,7 +723,7 @@ internal sealed partial class EdgeGesture : IDisposable
         if (sideMouse.TryGetValue(h, out var mouseRelay) && mouseRelay.Handle(msg, wp, lp)) return 0;
         // Side windows relay real mouse messages; the bottom uses MousePassthrough. Returning
         // HTTRANSPARENT here also rejects compatibility hit tests for touch.
-        if(msg is 0x7e or 0x2e0){if(!rebuilding&&!rebuildQueued){rebuildQueued=true;if(!dispatch.TryEnqueue(()=>{rebuildQueued=false;Rebuild();}))rebuildQueued=false;}}
+        if(msg is 0x7e or 0x2e0){passiveGlobal?.CancelForDisplayChange();if(!rebuilding&&!rebuildQueued){rebuildQueued=true;if(!dispatch.TryEnqueue(()=>{rebuildQueued=false;Rebuild();}))rebuildQueued=false;}}
         bool compatibilityTop=Compatibility&&(windows.GetValueOrDefault(h) is EdgeKind.TopLeft or EdgeKind.TopRight);
         if (msg==0x240){
             bool pointerOnly=compatibilityTop;
@@ -768,7 +825,7 @@ internal sealed partial class EdgeGesture : IDisposable
                     }
                 }
     }
-    public void Dispose() { if(disposed)return;StopRawTop();if(rawTopSink!=0){Win32.DestroyWindow(rawTopSink);rawTopSink=0;}disposed=true;indicatorEpoch.Close();DesktopVisibility.Changed-=DesktopChanged;MousePassthrough.RealMouseActivity-=MouseActivity;compatBlink.Dispose();StopBarGeometry();refreshBars.Dispose();indicatorHide.Dispose();tapTimer.Dispose();foreach(var h in compatHints){DesktopVisibility.ForgetWindow(h);Win32.DestroyWindow(h);}compatHints.Clear();compatHintBounds.Clear();observeTimer?.Dispose(); OverlayOrder.ForegroundChanged-=ForegroundChanged;foreach(var relay in sideMouse.Values)relay.Dispose();sideMouse.Clear();foreach(var pass in mousePass)pass.Dispose();mousePass.Clear(); store.Changed -= Update;TabletRuntime.Changed-=PostureChanged; Cancel();IndicatorAction=null;Swipe=null; foreach (var h in windows.Keys.Concat(visualWindows).ToArray()) { inputWindows.TryRemove(h,out _);OverlayOrder.Remove(h); Win32.DestroyWindow(h); } windows.Clear(); visualWindows.Clear(); bars.Clear(); bottomInputs.Clear(); appearance.Clear(); topInputs.Clear(); }
+    public void Dispose() { if(disposed)return;StopRawTop();passiveGlobal?.Dispose();passiveGlobal=null;if(rawTopSink!=0){Win32.DestroyWindow(rawTopSink);rawTopSink=0;}disposed=true;indicatorEpoch.Close();DesktopVisibility.Changed-=DesktopChanged;MousePassthrough.RealMouseActivity-=MouseActivity;compatBlink.Dispose();StopBarGeometry();refreshBars.Dispose();indicatorHide.Dispose();tapTimer.Dispose();foreach(var h in compatHints){DesktopVisibility.ForgetWindow(h);Win32.DestroyWindow(h);}compatHints.Clear();compatHintBounds.Clear();observeTimer?.Dispose(); OverlayOrder.ForegroundChanged-=ForegroundChanged;foreach(var relay in sideMouse.Values)relay.Dispose();sideMouse.Clear();foreach(var pass in mousePass)pass.Dispose();mousePass.Clear(); store.Changed -= Update;TabletRuntime.Changed-=PostureChanged; Cancel();IndicatorAction=null;Swipe=null; foreach (var h in windows.Keys.Concat(visualWindows).ToArray()) { inputWindows.TryRemove(h,out _);OverlayOrder.Remove(h); Win32.DestroyWindow(h); } windows.Clear(); visualWindows.Clear(); bars.Clear(); bottomInputs.Clear(); appearance.Clear(); topInputs.Clear(); }
 }
 
 

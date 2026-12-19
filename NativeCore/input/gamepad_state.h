@@ -132,8 +132,15 @@ public:
         }else if(GamepadBound(control.centerTap))emit(GamepadEvent{GamepadEventKind::CenterTap,c.initial});
     }
 };
+namespace XboxBindingTiming {
+inline constexpr unsigned DefaultHoldMs=600;
+inline constexpr unsigned MaxScheduledHoldMs=5000;
+inline constexpr unsigned ChordPrefixSettleMs=140;
+inline constexpr unsigned DoubleClickGapMs=350;
+inline constexpr unsigned TapMaxHoldMs=600;
+}
 enum class XboxTrigger {Press,LongPress,DoubleClick};
-struct XboxBinding {uint32_t mask{};XboxTrigger trigger{};double holdMs=600;bool cancelOnRelease{};std::optional<bool> confirmWithA;BallBinding action;};
+struct XboxBinding {uint32_t mask{};XboxTrigger trigger{};double holdMs=XboxBindingTiming::DefaultHoldMs;bool cancelOnRelease{};std::optional<bool> confirmWithA;BallBinding action;};
 inline uint32_t XboxButtons(WORD buttons,BYTE left,BYTE right) noexcept{return buttons|(left>=30?0x10000u:0)|(right>=30?0x20000u:0);}
 inline bool XboxMatches(uint32_t mask,uint32_t current) noexcept{return mask&&(current&mask)==mask;}
 enum class XboxEventKind {Invoke,Release};
@@ -150,8 +157,8 @@ public:
             const auto& s=slots_[i];const auto& b=bindings[i];
             if(!s.down||s.fired||s.blocked||!GamepadBound(b.action))continue;
             uint64_t delay{};
-            if(b.trigger==XboxTrigger::LongPress)delay=uint64_t(std::ceil(std::clamp(b.holdMs,0.,5000.)));
-            else if(b.trigger==XboxTrigger::Press)delay=140;
+            if(b.trigger==XboxTrigger::LongPress)delay=uint64_t(std::ceil(std::clamp(b.holdMs,0.,double(XboxBindingTiming::MaxScheduledHoldMs))));
+            else if(b.trigger==XboxTrigger::Press)delay=XboxBindingTiming::ChordPrefixSettleMs;
             else continue;
             const auto due=s.start+delay;if(!result||due<*result)result=due;
         }
@@ -177,14 +184,14 @@ public:
             if(down&&!s.down){s.down=true;s.fired=s.blocked=false;s.start=now;}
             if(down&&superset&&b.trigger!=XboxTrigger::DoubleClick)s.blocked=true;
             if(down&&!s.fired&&!s.blocked){
-                if(b.trigger==XboxTrigger::Press&&(!prefix||now-s.start>=140))fire();
+                if(b.trigger==XboxTrigger::Press&&(!prefix||now-s.start>=XboxBindingTiming::ChordPrefixSettleMs))fire();
                 else if(b.trigger==XboxTrigger::LongPress&&now-s.start>=b.holdMs)fire();
-                else if(b.trigger==XboxTrigger::DoubleClick&&s.release&&now>=*s.release&&now-*s.release<=350){s.release.reset();fire();}
+                else if(b.trigger==XboxTrigger::DoubleClick&&s.release&&now>=*s.release&&now-*s.release<=XboxBindingTiming::DoubleClickGapMs){s.release.reset();fire();}
             }
             if(!down&&s.down){
                 if(s.held)emit(XboxEvent{XboxEventKind::Release,i});
                 if(!s.fired&&!s.blocked&&b.trigger==XboxTrigger::Press)fire();
-                if(b.trigger==XboxTrigger::DoubleClick&&!s.fired&&now-s.start<600)s.release=now;else s.release.reset();
+                if(b.trigger==XboxTrigger::DoubleClick&&!s.fired&&now-s.start<XboxBindingTiming::TapMaxHoldMs)s.release=now;else s.release.reset();
                 s.down=s.fired=s.blocked=s.held=false;
             }
         }

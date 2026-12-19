@@ -69,12 +69,8 @@ class RestrictedChild {
     }
     static std::wstring Text(HANDLE h){return std::to_wstring(reinterpret_cast<uintptr_t>(h));}
 public:
-    // Host (UIAccess=true) -> Core (UIAccess=false): use CreateProcessW.
-    // The ShellExecuteEx open verb is reserved for the reverse Core -> Host
-    // transition, where Windows must honor the Host's signed UIAccess manifest.
-    // Core is an ordinary asInvoker process; routing this launch through the
-    // Shell broker adds a cancellable activation dependency without benefit.
-    // No handles are inherited in either packaged or unpackaged mode.
+    // Core always runs without UIAccess; formal builds activate its packaged role.
+    // No handles are inherited through this launch path.
     static bool StartVerifiedNonUiAccessNoInherit(const std::wstring& image,const std::wstring& arguments,PROCESS_INFORMATION& pi){
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
         return ActivateFormalRole(SupervisorRole::Core,arguments,image,0,pi);
@@ -106,10 +102,9 @@ public:
         return CreateProcessW(image.c_str(),command.data(),nullptr,nullptr,FALSE,
             EXTENDED_STARTUPINFO_PRESENT,nullptr,workingDirectory,&si.StartupInfo,&pi)!=FALSE;
     }
-    // Core (UIAccess=false) -> Host (UIAccess=true): the normal Shell open
-    // verb is required so Windows honors the Host's signed UIAccess manifest.
-    // This is intentionally distinct from the direct Host -> Core launch path.
-    static bool StartVerifiedUiAccessNoInherit(const std::wstring& image,const std::wstring& arguments,PROCESS_INFORMATION& pi){
+    // Normal package activation or Shell open honors the installed Host manifest.
+    // The Host may run with or without UIAccess.
+    static bool StartVerifiedHostNoInherit(const std::wstring& image,const std::wstring& arguments,PROCESS_INFORMATION& pi){
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
         return ActivateFormalRole(SupervisorRole::Host,arguments,image,0,pi);
 #endif

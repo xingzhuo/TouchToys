@@ -23,7 +23,7 @@ internal sealed class InstallerExitSignal : IDisposable
     {
         EventWaitHandle? e=null;
         try{
-            if(Windows.ApplicationModel.Package.Current.Id.FamilyName!="8CA9F71E.TouchToys_pjecw6hemym0y")return null;
+            if(!FormalPackageIdentity.Matches(Windows.ApplicationModel.Package.Current.Id.FamilyName))return null;
             using var self=Process.GetCurrentProcess();
             string name=Prefix+Environment.ProcessId+"."+self.StartTime.ToFileTimeUtc();
             e=new EventWaitHandle(false,EventResetMode.AutoReset,name,out bool created);

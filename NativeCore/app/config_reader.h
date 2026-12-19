@@ -88,7 +88,8 @@ inline MaterialConfig ParseMaterialConfig(const winrt::Windows::Data::Json::Json
     };
     result.topEdges.left=clamp(root.GetNamedNumber(L"CompatibilityLeftWidth",100./3),5,50,100./3);
     result.topEdges.right=clamp(root.GetNamedNumber(L"CompatibilityRightWidth",100./3),5,50,100./3);
-    result.topEdges.height=clamp(root.GetNamedNumber(L"CompatibilityTopHeight",3),1,128,3);
+    result.topEdges.height=clamp(root.GetNamedNumber(L"CompatibilityTopHeight",gesture_defaults::CompatibilityTopDefaultDip),
+        gesture_defaults::CompatibilityHeightMinDip,gesture_defaults::CompatibilityHeightMaxDip,gesture_defaults::CompatibilityTopDefaultDip);
     const auto alpha=clamp(root.GetNamedNumber(L"TopEdgeOpacity",.2),.01,1,.2);
     result.topEdges.opacity={0.,alpha,0.,0.,alpha};
     if(auto regions=root.GetNamedArray(L"CompatibilityRegionOpacity",nullptr); regions && regions.Size()==5) {

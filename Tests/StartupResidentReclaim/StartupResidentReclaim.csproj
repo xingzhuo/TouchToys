@@ -5,5 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../packaging/StoreIdentity.json" LogicalName="TouchToys.StoreIdentity.json" />
+    <Compile Include="../../Services/FormalPackageIdentity.cs" Link="FormalPackageIdentity.cs" />
+  </ItemGroup>
   <ItemGroup><Compile Include="../../Services/StartupResidentReclaim.cs" Link="StartupResidentReclaim.cs" /><Compile Include="../../Core/OriginalHostArguments.cs" Link="OriginalHostArguments.cs" /></ItemGroup>
 </Project>

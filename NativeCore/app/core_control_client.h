@@ -1,6 +1,7 @@
 #pragma once
 #include "supervisor_trust.h"
 #include "core_control_pipe.h"
+#include "supervisor_timing_policy.h"
 namespace touchtoys::app {
 // Release-only cooperating-peer control. A transient message-only window
 // supplies the caller PID; no extra resident, worker or timer.
@@ -24,7 +25,7 @@ inline CoreControlStatus RequestCoreControl(std::wstring_view core,CoreControlCo
             uint32_t status=static_cast<uint32_t>(CoreControlCommand::Status);
             COPYDATASTRUCT nudge{CoreControlCopyId,sizeof(status),&status};DWORD_PTR ignored{};
             SendMessageTimeoutW(window,WM_COPYDATA,0,reinterpret_cast<LPARAM>(&nudge),
-                SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,500,&ignored);
+                SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,SupervisorTiming::BusyPipeCleanupReplyMs,&ignored);
             pipe.h=CreateFileW(name.c_str(),GENERIC_WRITE,0,nullptr,OPEN_EXISTING,
                 SECURITY_SQOS_PRESENT|SECURITY_IDENTIFICATION,nullptr);
         }
@@ -36,7 +37,7 @@ inline CoreControlStatus RequestCoreControl(std::wstring_view core,CoreControlCo
     }
     COPYDATASTRUCT packet{CoreControlCopyId,sizeof(value),&value};DWORD_PTR reply{};
     if(!SendMessageTimeoutW(window,WM_COPYDATA,reinterpret_cast<WPARAM>(sender),reinterpret_cast<LPARAM>(&packet),
-        SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,command==CoreControlCommand::RequestStandby?3000:500,&reply)||reply>static_cast<DWORD_PTR>(CoreControlStatus::ExitRequested))return CoreControlStatus::Unavailable;
+        SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,command==CoreControlCommand::RequestStandby?SupervisorTiming::HostStandbyControlReplyMs:SupervisorTiming::CoreControlReplyMs,&reply)||reply>static_cast<DWORD_PTR>(CoreControlStatus::ExitRequested))return CoreControlStatus::Unavailable;
     return static_cast<CoreControlStatus>(reply);
 }
 }

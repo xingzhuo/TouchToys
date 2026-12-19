@@ -6,7 +6,9 @@ internal sealed class TapSequence
 {
     private MultiTouchRecognizer.Match? pending;
     private int count, maximum;
+    internal const int WindowMilliseconds=400;
     private long deadline;
+    internal long? PendingDeadline=>pending.HasValue?deadline:null;
     public void Reset(){pending=null;count=0;}
     public MultiTouchRecognizer.Match? Displaced(MultiTouchRecognizer.Match match,long now)
     {
@@ -22,7 +24,7 @@ internal sealed class TapSequence
     {
         if(match.Gesture!="Tap"){Reset();return match;}
         if(pending is not {} previous||now>deadline||previous.Fingers!=match.Fingers||Math.Sqrt(Math.Pow(previous.X-match.X,2)+Math.Pow(previous.Y-match.Y,2))>48)count=0;
-        pending=match;maximum=maxTaps;count++;deadline=now+400;
+        pending=match;maximum=maxTaps;count++;deadline=now+WindowMilliseconds;
         return count>=maximum?Flush(deadline):null;
     }
 }

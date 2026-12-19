@@ -1,11 +1,12 @@
-﻿#pragma once
+#pragma once
 #include "supervisor_trust.h"
+#include "supervisor_timing_policy.h"
 #include <shobjidl.h>
 #include <string>
 namespace touchtoys::app {
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
 inline constexpr std::wstring_view FormalBrokerHandoffFlag=L"--formal-core-broker-handoff";
-inline constexpr wchar_t FormalPackageFamily[]=L"8CA9F71E.TouchToys_pjecw6hemym0y";
+
 struct FormalRoleHandoffRecord {
     volatile LONG state;
     DWORD hostPid,corePid;
@@ -27,8 +28,8 @@ inline bool SameFormalPackage(HANDLE peer)noexcept{
     return GetCurrentPackageFullName(&x,a)==ERROR_SUCCESS&&GetPackageFullName(peer,&y,b)==ERROR_SUCCESS&&
         std::wstring_view(a)==std::wstring_view(b);
 }
-// Packaged activation goes through Windows, not a direct executable child of
-// the UIAccess process. Caller verification and normal tokens remain required.
+// Windows activates the declared package role using its installed manifest.
+// Caller verification and non-elevated tokens remain required.
 inline bool ActivateFormalRole(SupervisorRole role,const std::wstring& arguments,const std::wstring& expected,
                                DWORD extraAccess,PROCESS_INFORMATION& pi){
     pi={};
@@ -40,9 +41,9 @@ inline bool ActivateFormalRole(SupervisorRole role,const std::wstring& arguments
     auto hr=CoCreateInstance(CLSID_ApplicationActivationManager,nullptr,CLSCTX_LOCAL_SERVER,IID_PPV_ARGS(&raw));
     if(FAILED(hr)){SetLastError(static_cast<DWORD>(hr));return false;}
     struct Activation{IApplicationActivationManager* p;~Activation(){p->Release();}} activation{raw};
-    const auto aumid=std::wstring(FormalPackageFamily)+(role==SupervisorRole::Core?L"!Core":L"!App");
+    const auto* aumid=role==SupervisorRole::Core?FormalCoreAumid:FormalHostAumid;
     DWORD pid{};
-    hr=raw->ActivateApplication(aumid.c_str(),arguments.empty()?nullptr:arguments.c_str(),AO_NONE,&pid);
+    hr=raw->ActivateApplication(aumid,arguments.empty()?nullptr:arguments.c_str(),AO_NONE,&pid);
     if(FAILED(hr)||!pid){SetLastError(FAILED(hr)?static_cast<DWORD>(hr):ERROR_INVALID_HANDLE);return false;}
     input::TabletTrustHandle process(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION|extraAccess,FALSE,pid));
     const auto selfRole=role==SupervisorRole::Core?SupervisorRole::Host:SupervisorRole::Core;
@@ -62,8 +63,8 @@ inline bool ReadFormalCoreHandoff(std::wstring_view nonce,LifecycleHandles& resu
     auto v=static_cast<const FormalRoleHandoffRecord*>(MapViewOfFile(mapping.h,FILE_MAP_READ,0,0,sizeof(FormalRoleHandoffRecord)));
     if(!v)return false;
     struct View{const FormalRoleHandoffRecord* v;~View(){UnmapViewOfFile(v);}} view{v};
-    const auto deadline=GetTickCount64()+4000;
-    while(v->state==0&&GetTickCount64()<deadline)Sleep(10);
+    const auto deadline=GetTickCount64()+SupervisorTiming::CoreInboundHandleTransferMs;
+    while(v->state==0&&GetTickCount64()<deadline)Sleep(SupervisorTiming::CoreInboundHandleRetryMs);
     if(v->state!=1)return false;
     MemoryBarrier();
     if(v->corePid!=GetCurrentProcessId())return false;

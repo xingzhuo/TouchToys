@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
+using TouchAssistant.Core;
 
 namespace TouchAssistant.Models;
 
@@ -167,8 +168,8 @@ public sealed class Settings
     public double[]? CompatibilityRegionOpacity { get; set; }
     public double CompatibilityLeftWidth { get; set; } = 100d/3;
     public double CompatibilityRightWidth { get; set; } = 100d/3;
-    public double CompatibilityTopHeight { get; set; } = 3;
-    public double CompatibilityBottomHeight { get; set; } = 3;
+    public double CompatibilityTopHeight { get; set; } = GestureSettingsDefaults.CompatibilityTopDefaultDip;
+    public double CompatibilityBottomHeight { get; set; } = GestureSettingsDefaults.CompatibilityBottomDefaultDip;
     public double RegionOpacity(int index) => CompatibilityRegionOpacity is {Length:5} a ? a[index] : index is 1 or 4 ? TopEdgeOpacity : 0;
     public void SetRegionOpacity(int index,double value) { CompatibilityRegionOpacity ??= Enumerable.Range(0,5).Select(RegionOpacity).ToArray(); CompatibilityRegionOpacity[index]=value; }
     public void SetAllRegionOpacity(double value) { CompatibilityOpacity=value; CompatibilityRegionOpacity=Enumerable.Repeat(value,5).ToArray(); }
@@ -219,7 +220,13 @@ public sealed class Settings
         foreach(var control in Gamepad.Layouts.SelectMany(l=>l.Controls).Append(Gamepad.LayoutSelector)){if(control.DPad)control.Joystick=false;control.Opacity=Clamp(control.Opacity,0,1,1);control.IdleOpacity=Clamp(control.IdleOpacity,0,1,.45);if(string.IsNullOrWhiteSpace(control.BackgroundColor)||!System.Text.RegularExpressions.Regex.IsMatch(control.BackgroundColor,"^#[0-9a-fA-F]{6}$"))control.BackgroundColor="#141414";if(string.IsNullOrWhiteSpace(control.OutlineColor)||!System.Text.RegularExpressions.Regex.IsMatch(control.OutlineColor,"^#[0-9a-fA-F]{6}$"))control.OutlineColor="#FFFFFF";if(string.IsNullOrWhiteSpace(control.CenterColor)||!System.Text.RegularExpressions.Regex.IsMatch(control.CenterColor,"^#[0-9a-fA-F]{6}$"))control.CenterColor="#FFFFFF";control.Name??=control.DPad?"十字键":control.Joystick?"摇杆":"按钮";control.Size=Clamp(control.Size,control.Directional?48:20,400,control.Directional?180:72);control.Width=Clamp(control.Width<=0?control.Size:control.Width,control.Joystick?48:20,600,72);control.Height=Clamp(control.Height<=0?control.Size:control.Height,control.Joystick?48:20,400,72);control.CornerRadius=Clamp(control.CornerRadius,0,200,16);control.Icon??="";control.Text??="";control.Style=control.Style is "Circle" or "Square" or "Rounded"?control.Style:"Circle";control.Appearance??=new(){Label=control.Text,Icon=control.Icon,TextOpacity=.9};NormalizeAction(control.Appearance);control.Action??=new();NormalizeAction(control.Action);control.CenterTap??=new();control.CenterDoubleTap??=new();NormalizeAction(control.CenterTap);NormalizeAction(control.CenterDoubleTap);control.Directions??=GamepadControl.DefaultDirections();while(control.Directions.Count<8)control.Directions.Add(new());if(control.Directions.Count>8)control.Directions.RemoveRange(8,control.Directions.Count-8);for(int i=0;i<8;i++){control.Directions[i]??=new();NormalizeAction(control.Directions[i]);}}
         MultiTouch??=new(){EdgeEnabled=true};NormalizeMultiTouch(MultiTouch);
         TabletButtons??=new();TabletButtons.Normalize();foreach(var binding in TabletButtons.Actions.Values)NormalizeAction(binding);
-        PhysicalKeys??=new();PhysicalKeys.RemoveAll(x=>x==null);if(PhysicalKeys.Count==0){PhysicalKeys.Add(new(){Name="双击电源按键",Keys=new(){PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey}});PhysicalKeys.Add(new(){Name="三击电源按键",Keys=new(){PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey}});PhysicalKeys.Add(new(){Name="电源按键 + 音量+",Keys=new(){PhysicalKeyBinding.PowerKey,0xAF}});PhysicalKeys.Add(new(){Name="电源按键 + 音量-",Keys=new(){PhysicalKeyBinding.PowerKey,0xAE}});}if(!XboxDefaultsAdded){XboxDefaultsAdded=true;PhysicalKeys.Add(new(){Name="XBOX手柄环形菜单",Source="Xbox",GamepadButtons=0x30300,XboxTrigger="Press",CancelOnRelease=false,Action=new(){Kind=ActionKind.BuiltIn,Command="Wheel",Enabled=false}});}foreach(var key in PhysicalKeys){if(key.Name=="Xbox 环形菜单")key.Name="XBOX手柄环形菜单";key.HoldSeconds=Clamp(key.HoldSeconds,.2,5,.6);if(key.Source is not ("Keyboard" or "Other" or "Xbox" or "PenTail"))key.Source="Keyboard";if(key.PenGesture is not ("Click" or "DoubleClick" or "LongPress"))key.PenGesture="Click";if(key.XboxTrigger is not ("Press" or "LongPress" or "DoubleClick"))key.XboxTrigger="Press";key.GamepadButtons&=0x3F3FF;key.Name??="实体按键";key.Keys??=new();key.Action??=new();NormalizeAction(key.Action);}
+        PhysicalKeys??=new();PhysicalKeys.RemoveAll(x=>x==null);if(PhysicalKeys.Count==0){PhysicalKeys.Add(new(){Name="双击电源按键",Keys=new(){PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey}});PhysicalKeys.Add(new(){Name="三击电源按键",Keys=new(){PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey,PhysicalKeyBinding.PowerKey}});PhysicalKeys.Add(new(){Name="电源按键 + 音量+",Keys=new(){PhysicalKeyBinding.PowerKey,0xAF}});PhysicalKeys.Add(new(){Name="电源按键 + 音量-",Keys=new(){PhysicalKeyBinding.PowerKey,0xAE}});}if(!XboxDefaultsAdded){XboxDefaultsAdded=true;PhysicalKeys.Add(PhysicalKeyBinding.CreateXboxWheelPreset());}foreach(var key in PhysicalKeys){key.HoldSeconds=Clamp(key.HoldSeconds,.2,5,.6);if(key.Source is not ("Keyboard" or "Other" or "Xbox" or "PenTail"))key.Source="Keyboard";if(key.PenGesture is not ("Click" or "DoubleClick" or "LongPress"))key.PenGesture="Click";if(key.XboxTrigger is not ("Press" or "LongPress" or "DoubleClick"))key.XboxTrigger="Press";key.GamepadButtons&=0x3F3FF;key.Name??="实体按键";key.Keys??=new();key.Action??=new();NormalizeAction(key.Action);}
+        if(!PhysicalKeys.Any(b=>b.IsXboxWheelPreset)){
+            // Existing localized names are used only to identify legacy data.
+            // Ambiguous duplicates and renamed custom bindings are left alone.
+            var legacy=PhysicalKeys.Where(b=>b.IsLegacyXboxWheelPreset).Take(2).ToArray();
+            if(legacy.Length==1)legacy[0].PresetId=PhysicalKeyBinding.XboxWheelPresetId;
+        }
         if(!XboxPresetOptInMigrated){
             foreach(var binding in PhysicalKeys.Where(b=>b.IsUntouchedXboxWheelPreset))binding.Action.Enabled=false;
             XboxPresetOptInMigrated=true;
@@ -256,8 +263,8 @@ public sealed class Settings
         for(int i=0;i<5;i++) CompatibilityRegionOpacity[i]=Clamp(CompatibilityRegionOpacity[i],0,1,0);
         CompatibilityLeftWidth=Clamp(CompatibilityLeftWidth,5,50,100d/3);
         CompatibilityRightWidth=Clamp(CompatibilityRightWidth,5,50,100d/3);
-        CompatibilityTopHeight=Clamp(CompatibilityTopHeight,1,128,3);
-        CompatibilityBottomHeight=Clamp(CompatibilityBottomHeight,1,128,3);
+        CompatibilityTopHeight=Clamp(CompatibilityTopHeight,GestureSettingsDefaults.CompatibilityHeightMinDip,GestureSettingsDefaults.CompatibilityHeightMaxDip,GestureSettingsDefaults.CompatibilityTopDefaultDip);
+        CompatibilityBottomHeight=Clamp(CompatibilityBottomHeight,GestureSettingsDefaults.CompatibilityHeightMinDip,GestureSettingsDefaults.CompatibilityHeightMaxDip,GestureSettingsDefaults.CompatibilityBottomDefaultDip);
         PanelSolidColor=NormalizeColor(PanelSolidColor,"#202020");
         AccentColor = NormalizeColor(AccentColor, "#0078D4");
         ArkSize = Clamp(ArkSize, 40, 128, 58); ArkOpacity = Clamp(ArkOpacity, 0, 1, 1); ArkIdleOpacity = Clamp(ArkIdleOpacity, 0, 1, .2);
@@ -281,12 +288,12 @@ public sealed class Settings
         }
         IdleSeconds = Clamp(IdleSeconds, 0, 3, 2); HoldSeconds = Clamp(HoldSeconds, 0, 3, .2);
         Gestures ??= Defaults(); Launchers ??= new();
-        BallApps??=new();BallApps.RemoveAll(p=>p==null);foreach(var profile in BallApps){profile.Name??="应用";profile.Target??="";profile.Appearance=profile.Appearance?.Normalized();profile.Gestures??=Defaults();while(profile.Gestures.Count<13)profile.Gestures.Add(Defaults()[profile.Gestures.Count]);if(profile.Gestures.Count>13)profile.Gestures.RemoveRange(13,profile.Gestures.Count-13);for(int i=0;i<13;i++){profile.Gestures[i]??=new();NormalizeAction(profile.Gestures[i]);}}
+        BallApps??=new();BallApps.RemoveAll(p=>p==null);foreach(var profile in BallApps){profile.Name??="应用";profile.Target??="";profile.Appearance=profile.Appearance?.Normalized();profile.Gestures??=Defaults();while(profile.Gestures.Count<GestureSettingsDefaults.BallActionCount)profile.Gestures.Add(Defaults()[profile.Gestures.Count]);if(profile.Gestures.Count>GestureSettingsDefaults.BallActionCount)profile.Gestures.RemoveRange(GestureSettingsDefaults.BallActionCount,profile.Gestures.Count-GestureSettingsDefaults.BallActionCount);for(int i=0;i<GestureSettingsDefaults.BallActionCount;i++){profile.Gestures[i]??=new();NormalizeAction(profile.Gestures[i]);}}
         EdgeGestures ??= EdgeDefaults();
         IndicatorActions??=IndicatorDefaults();
         foreach(var pair in IndicatorDefaults()){if(!IndicatorActions.TryGetValue(pair.Key,out var binding)||binding==null)IndicatorActions[pair.Key]=binding=pair.Value;NormalizeAction(binding);}
-        while (Gestures.Count < 13) Gestures.Add(Defaults()[Gestures.Count]);
-        if (Gestures.Count > 13) Gestures.RemoveRange(13, Gestures.Count - 13);
+        while (Gestures.Count < GestureSettingsDefaults.BallActionCount) Gestures.Add(Defaults()[Gestures.Count]);
+        if (Gestures.Count > GestureSettingsDefaults.BallActionCount) Gestures.RemoveRange(GestureSettingsDefaults.BallActionCount, Gestures.Count - GestureSettingsDefaults.BallActionCount);
         while (EdgeGestures.Count < 5) EdgeGestures.Add(EdgeDefaults()[EdgeGestures.Count]);
         if (EdgeGestures.Count > 5) EdgeGestures.RemoveRange(5, EdgeGestures.Count - 5);
         for (int i = 0; i < Gestures.Count; i++) { Gestures[i] ??= new(); Gestures[i].Keys ??= new(); Gestures[i].Command ??= ""; if (!Enum.IsDefined(Gestures[i].Kind)) Gestures[i].Kind = ActionKind.None; }
@@ -309,7 +316,7 @@ public sealed class Settings
     private static void NormalizeMultiTouch(MultiTouchSettings options)
     {
         options.MatchStrictness=Clamp(options.MatchStrictness,30,90,60);if(options.GestureSchema<1){options.EdgeEnabled=options.EdgeEnabled||options.Enabled;options.GestureSchema=1;}options.MaxSpacing=Clamp(options.MaxSpacing,40,3000,800);options.HoldSeconds=Clamp(options.HoldSeconds,.1,3,.2);
-        options.Bindings??=new();options.Bindings.RemoveAll(b=>b==null||b.Fingers<1||b.Fingers>5||!MultiTouchSettings.Allowed(b.Fingers,b.Gesture));
+        options.Bindings??=new();options.Bindings.RemoveAll(b=>b==null||b.Fingers<1||b.Fingers>GestureSettingsDefaults.MaxTouchContacts||!MultiTouchSettings.Allowed(b.Fingers,b.Gesture));
         var unique=new HashSet<string>();options.Bindings.RemoveAll(b=>b.Gesture!="Custom"&&!unique.Add($"{b.Fingers}:{b.Gesture}"));
         foreach(var binding in options.Bindings){binding.Points??=new();binding.Points=binding.Points.FindAll(p=>double.IsFinite(p.X)&&double.IsFinite(p.Y));if(binding.Points.Count>512)binding.Points=binding.Points.GetRange(0,512);binding.Paths??=new();binding.Paths=binding.Paths.FindAll(p=>p!=null&&p.Count>0).GetRange(0,Math.Min(5,binding.Paths.FindAll(p=>p!=null&&p.Count>0).Count));foreach(var stroke in binding.Paths){stroke.RemoveAll(p=>p==null||!double.IsFinite(p.X)||!double.IsFinite(p.Y));if(stroke.Count>512)stroke.RemoveRange(512,stroke.Count-512);}binding.Action??=new();NormalizeAction(binding.Action);}
     }
@@ -695,6 +702,7 @@ public sealed class MultiTouchSettings
     public bool EdgeEnabled {get;set;}
     public bool EdgeCompatibilityMode {get;set;}=true;
     public bool TransparentEdgeMode {get;set;}
+    public bool GlobalCompatibilityMode {get;set;}
     public static bool Allowed(int fingers,string kind)=>Array.Exists(Gestures,g=>g==kind)&&(fingers!=1||kind is "Hold" or "Custom");
     public double MatchStrictness {get;set;}=60;
     public double MaxSpacing {get;set;}=800;
@@ -716,9 +724,18 @@ public sealed class PhysicalKeyBinding
 {
     internal bool HasActiveAction=>Action.Enabled&&Action.Kind!=ActionKind.None;
     internal bool HasActiveXboxAction=>Source=="Xbox"&&GamepadButtons!=0&&HasActiveAction;
-    internal bool IsUntouchedXboxWheelPreset=>Source=="Xbox"&&Name=="XBOX手柄环形菜单"&&
-        GamepadButtons==0x30300&&XboxTrigger=="Press"&&HoldSeconds==.6&&!CancelOnRelease&&WheelConfirmWithA==null&&
+    internal const string XboxWheelPresetId="xbox-wheel";
+    private const string XboxWheelPresetLabel="XBOX手柄环形菜单";
+    private const uint XboxWheelDefaultChord=0x30300;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public string? PresetId {get;set;}
+    internal bool IsXboxWheelPreset=>Source=="Xbox"&&PresetId==XboxWheelPresetId;
+    internal bool IsLegacyXboxWheelPreset=>string.IsNullOrEmpty(PresetId)&&Source=="Xbox"&&
+        (Name==XboxWheelPresetLabel||Name=="Xbox 环形菜单")&&Action.Kind==ActionKind.BuiltIn&&Action.Command=="Wheel";
+    internal bool IsUntouchedXboxWheelPreset=>(IsXboxWheelPreset||IsLegacyXboxWheelPreset)&&
+        GamepadButtons==XboxWheelDefaultChord&&XboxTrigger=="Press"&&HoldSeconds==.6&&!CancelOnRelease&&WheelConfirmWithA==null&&
         Action.Kind==ActionKind.BuiltIn&&Action.Command=="Wheel";
+    internal static PhysicalKeyBinding CreateXboxWheelPreset()=>new(){PresetId=XboxWheelPresetId,Name=XboxWheelPresetLabel,
+        Source="Xbox",GamepadButtons=XboxWheelDefaultChord,Action=new(){Kind=ActionKind.BuiltIn,Command="Wheel",Enabled=false}};
     public string Source {get;set;}="Keyboard";
     public uint GamepadButtons {get;set;}
     public string PenGesture {get;set;}="Click";

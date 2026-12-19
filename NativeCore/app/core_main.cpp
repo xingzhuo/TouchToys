@@ -410,7 +410,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
         if(!WaitForInteractiveSession(window))return ProbeResult::Clean;
         if(!journal.Begin(handoff->owner))return ProbeResult::Unconfirmed;
         if(!SetEvent(handoff->ready))return ProbeResult::Unconfirmed;
-        const auto deadline=GetTickCount64()+75000;
+        const auto deadline=GetTickCount64()+SupervisorTiming::HostPredecessorExitMs;
         for(;;){
             const auto now=GetTickCount64();if(now>=deadline)return ProbeResult::Unconfirmed;
             HANDLE waits[]{handoff->owner,handoff->stop};
@@ -516,7 +516,8 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
     // existing stop/revocation paths remain immediate.
     // Original host drains HID/helper (up to 17s), queued input, capture and UI in order.
     // Bounded deadline is not permission to force-kill or accept uncertain cleanup.
-    ConfiguredSupervisor supervisor(watch,20000,60000,nullptr,1000,true,true);
+    ConfiguredSupervisor supervisor(watch,SupervisorTiming::ActiveHostReadyMs,SupervisorTiming::ActiveHostCleanupMs,
+        nullptr,SupervisorTiming::SlateSettleMs,true,true);
     if(!supervisor.Authorize(true,true))return ProbeResult::Rejected;
     if(CoreFallbackHostRequested()){supervisor.Close();return ProbeResult::Clean;}
     window.observation.controlPeer=target;
@@ -645,7 +646,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
     auto showSettingsOnly=[&]{
         if(!(openSettings||manualWake)||!SessionUnlocked()||!desktop.CanInteract())return;
         PROCESS_INFORMATION pi{};
-        if(RestrictedChild::StartVerifiedUiAccessNoInherit(target,L"--settings-only",pi)){
+        if(RestrictedChild::StartVerifiedHostNoInherit(target,L"--settings-only",pi)){
             TabletTrustHandle process(pi.hProcess),thread(pi.hThread);
             CoreSupervisorTrace(L"settings-only-opened",pi.dwProcessId);
         }else CoreSupervisorTrace(L"settings-only-create-failed",GetLastError());
@@ -695,7 +696,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         RestrictedChild child;
         auto stopAndWait=[&]{
             return !child.Process()||WaitForSingleObject(child.Process(),0)==WAIT_OBJECT_0||
-                (child.RequestStop()&&WaitForSingleObject(child.Process(),20000)==WAIT_OBJECT_0);
+                (child.RequestStop()&&WaitForSingleObject(child.Process(),SupervisorTiming::HostHandoffCancellationMs)==WAIT_OBJECT_0);
         };
         bool retryable=false;
         if(!child.Start(target,DetachedOriginalHostFlag,arguments,GetCurrentProcess(),nullptr,false,true)){
@@ -705,7 +706,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         }else{
             CoreSupervisorTrace(L"resident-process-created",GetProcessId(child.Process()));
             HANDLE waits[]{child.Process(),child.ReadyEvent()};
-            const auto readyWait=WaitForMultipleObjects(2,waits,FALSE,20000);
+            const auto readyWait=WaitForMultipleObjects(2,waits,FALSE,SupervisorTiming::HostHandoffReadyMs);
             if(readyWait==WAIT_OBJECT_0+1)CoreSupervisorTrace(L"resident-ready-signaled",static_cast<DWORD>(GetTickCount64()-handoffStarted));
             if(deferred()||CoreFallbackHostRequested()){
                 if(!stopAndWait())return 4;
@@ -743,7 +744,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         if(!retryable)return 4;
         // Only explicit requests may retry; automatic attempts are single-shot.
         if(deferred())return resumeObserver(false);
-        if(attempt+1<attempts){CoreSupervisorTrace(L"resident-handoff-retry",attempt+1);Sleep(300);}
+        if(attempt+1<attempts){CoreSupervisorTrace(L"resident-handoff-retry",attempt+1);Sleep(SupervisorTiming::HostHandoffRetryMs);}
     }
     if(!accepted){
         // The detached successor never received ACK and has actually exited.
@@ -762,11 +763,11 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         TabletTrustHandle fallback(CreateEventW(nullptr,TRUE,FALSE,CoreFallbackHostEventName));
         if(fallback&&conflicts.ReleaseSlot(0)){
             PROCESS_INFORMATION pi{};
-            if(RestrictedChild::StartVerifiedUiAccessNoInherit(target,openSettings?L"--settings":L"",pi)){
+            if(RestrictedChild::StartVerifiedHostNoInherit(target,openSettings?L"--settings":L"",pi)){
                 TabletTrustHandle process(pi.hProcess),thread(pi.hThread);
                 CoreSupervisorTrace(L"resident-ordinary-fallback-created",pi.dwProcessId);
                 HANDLE waits[]{fallback.h,process.h};
-                const auto result=WaitForMultipleObjects(2,waits,FALSE,30000);
+                const auto result=WaitForMultipleObjects(2,waits,FALSE,SupervisorTiming::HostFallbackApprovalMs);
                 if(CoreFallbackSignalSet(fallback.h))return 0;
                 CoreSupervisorTrace(L"resident-ordinary-fallback-unconfirmed",result);
                 // The verified Host is still opening or already showing its
@@ -822,9 +823,9 @@ int ManualCoreActivation(){
     if(FindWindowW(L"TouchAssistant.Tray",L"TouchToys Tray")){
         // The signed host relay preserves UIPI: do not open a message filter.
         PROCESS_INFORMATION pi{};
-        if(!RestrictedChild::StartVerifiedUiAccessNoInherit(host,L"--manual-core-standby",pi))return 4;
+        if(!RestrictedChild::StartVerifiedHostNoInherit(host,L"--manual-core-standby",pi))return 4;
         TabletTrustHandle child(pi.hProcess),thread(pi.hThread);
-        DWORD code{};return WaitForSingleObject(child.h,20000)==WAIT_OBJECT_0&&GetExitCodeProcess(child.h,&code)&&code==0?0:4;
+        DWORD code{};return WaitForSingleObject(child.h,SupervisorTiming::ManualCoreLauncherReplyMs)==WAIT_OBJECT_0&&GetExitCodeProcess(child.h,&code)&&code==0?0:4;
     }
     TabletTrustHandle core(OpenMutexW(SYNCHRONIZE,FALSE,L"Local\\TouchToys.Core.Supervisor.v1"));
     if(core)return RequestCoreControl(self,CoreControlCommand::Status,SupervisorRole::Core,SupervisorRole::Core)==CoreControlStatus::Dormant?0:4;

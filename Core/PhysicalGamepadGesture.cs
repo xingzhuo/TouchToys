@@ -3,6 +3,26 @@ using System.Collections.Generic;
 
 namespace TouchAssistant.Core;
 
+// Policy for the XInput scheduler, configured actions, and menu navigation.
+// Identical millisecond values remain independent when the decision differs.
+internal static class GamepadTiming
+{
+    internal const int MinimumScheduleMs=1;
+    internal const int XInputFirstSampleMs=1;
+    internal const int XInputConnectedPollMs=40;
+    internal const int XInputDiscoveryPollMs=500;
+    internal const int ChordSettleMs=140;
+    internal const int DefaultBindingHoldMs=600;
+    internal const int BindingDoubleClickGapMs=350;
+    internal const int BindingTapMaxHoldMs=600;
+    internal const int DirectionInitialRepeatMs=350;
+    internal const int DirectionRepeatMs=130;
+    internal const int TriggersInitialRepeatMs=350;
+    internal const int TriggersRepeatMs=100;
+    internal const int CenterTimerMinimumMs=1;
+    internal const int EventWaitRetirementMs=500;
+}
+
 // Held combinations fire once and re-arm only when their own chord is released.
 internal static class PhysicalGamepadGesture
 {
@@ -61,11 +81,11 @@ internal sealed class GamepadTriggerState
     bool down, fired; long started, lastRelease=-10000;
     internal bool IsDown=>down;
     internal long? NextDeadline(string trigger,int holdMilliseconds)=>down&&!fired&&trigger=="LongPress"?started+holdMilliseconds:null;
-    public bool Feed(bool pressed,string trigger,long now,int holdMilliseconds=600)
+    public bool Feed(bool pressed,string trigger,long now,int holdMilliseconds=GamepadTiming.DefaultBindingHoldMs)
     {
-        if(pressed&&!down){down=true;fired=false;started=now;if(trigger=="Press")return true;if(trigger=="DoubleClick"&&now-lastRelease<=350){lastRelease=-10000;fired=true;return true;}}
+        if(pressed&&!down){down=true;fired=false;started=now;if(trigger=="Press")return true;if(trigger=="DoubleClick"&&now-lastRelease<=GamepadTiming.BindingDoubleClickGapMs){lastRelease=-10000;fired=true;return true;}}
         if(pressed&&trigger=="LongPress"&&!fired&&now-started>=holdMilliseconds){fired=true;return true;}
-        if(!pressed&&down){down=false;if(trigger=="DoubleClick"&&!fired&&now-started<600)lastRelease=now;else lastRelease=-10000;}
+        if(!pressed&&down){down=false;if(trigger=="DoubleClick"&&!fired&&now-started<GamepadTiming.BindingTapMaxHoldMs)lastRelease=now;else lastRelease=-10000;}
         return false;
     }
 }
@@ -79,40 +99,39 @@ internal sealed class GamepadNavigationState
         if(dx!=0||dy!=0)return GestureGeometry.Direction(dx,dy);
         return (double)x*x+(double)y*y<12000d*12000?-1:GestureGeometry.Direction(x,-y);
     }
-    public bool Move(int value,long now){if(value<0){direction=-1;return false;}if(value!=direction){direction=value;next=now+350;return true;}if(now<next)return false;next=now+130;return true;}
-    public uint RepeatTriggers(uint buttons,long now){buttons&=0x30000;if(buttons==0){held=0;return 0;}if(buttons!=held){held=buttons;repeatAt=now+350;return buttons;}if(now<repeatAt)return 0;repeatAt=now+100;return buttons;}
+    public bool Move(int value,long now){if(value<0){direction=-1;return false;}if(value!=direction){direction=value;next=now+GamepadTiming.DirectionInitialRepeatMs;return true;}if(now<next)return false;next=now+GamepadTiming.DirectionRepeatMs;return true;}
+    public uint RepeatTriggers(uint buttons,long now){buttons&=0x30000;if(buttons==0){held=0;return 0;}if(buttons!=held){held=buttons;repeatAt=now+GamepadTiming.TriggersInitialRepeatMs;return buttons;}if(now<repeatAt)return 0;repeatAt=now+GamepadTiming.TriggersRepeatMs;return buttons;}
 }
 
 // The center uses the same inter-click window as the touch dot, but never
 // shares the touch timer or carries an unfinished sequence into another menu.
 internal sealed class GamepadCenterTaps
 {
-    internal const int Single=8,Double=9,Triple=10,Hold=12;
     private int count;
     internal bool IsHeld{get;private set;}
     internal long? Deadline{get;private set;}
     internal static bool MapsToCenter(bool handoffFromXbox,int direction,int selected,uint pressed)=>
         handoffFromXbox&&direction<0&&selected<0&&(pressed&0x1000)!=0&&(pressed&0x2000)==0;
     internal void Reset(){count=0;IsHeld=false;Deadline=null;}
-    internal int TakeDue(long now){
-        if(Deadline is not long due||now<due)return 0;
-        int result=IsHeld?Hold:7+count;Reset();return result;
+    internal BallActionId TakeDue(long now){
+        if(Deadline is not long due||now<due)return BallActionId.None;
+        var result=IsHeld?BallActionId.Hold:BallActions.FromTapCount(count);Reset();return result;
     }
-    internal int Press(long now,int holdMilliseconds){
-        if(IsHeld)return 0;
-        int due=TakeDue(now);
-        if(due!=0)return due;
-        IsHeld=true;Deadline=now+Math.Max(1,holdMilliseconds);
-        return 0;
+    internal BallActionId Press(long now,int holdMilliseconds){
+        if(IsHeld)return BallActionId.None;
+        var due=TakeDue(now);
+        if(due!=BallActionId.None)return due;
+        IsHeld=true;Deadline=now+Math.Max(GamepadTiming.CenterTimerMinimumMs,holdMilliseconds);
+        return BallActionId.None;
     }
-    internal int Release(long now,int clickMilliseconds){
-        if(!IsHeld)return 0;
-        int due=TakeDue(now);
-        if(due!=0)return due;
+    internal BallActionId Release(long now,int clickMilliseconds){
+        if(!IsHeld)return BallActionId.None;
+        var due=TakeDue(now);
+        if(due!=BallActionId.None)return due;
         IsHeld=false;
-        if(++count==3){Reset();return Triple;}
-        Deadline=now+Math.Max(1,clickMilliseconds);
-        return 0;
+        if(++count==3){Reset();return BallActionId.TripleTap;}
+        Deadline=now+Math.Max(GamepadTiming.CenterTimerMinimumMs,clickMilliseconds);
+        return BallActionId.None;
     }
 }
 

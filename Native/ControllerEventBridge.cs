@@ -95,7 +95,7 @@ internal sealed class ControllerEventBridge:IDisposable{
             // Schedule never waits for the UI thread. Its callback may still
             // be in flight after Unregister(null); require actual retirement.
             waitRetirement=new ManualResetEvent(false);
-            try{waitClean=wait.Unregister(waitRetirement)&&waitRetirement.WaitOne(500);}
+            try{waitClean=wait.Unregister(waitRetirement)&&waitRetirement.WaitOne(Core.GamepadTiming.EventWaitRetirementMs);}
             catch(Exception e){waitClean=false;Diagnostics.Error(e,"GameInput.WaitStop");}
             if(waitClean){registration=null;waitRetirement.Dispose();waitRetirement=null;}
         }

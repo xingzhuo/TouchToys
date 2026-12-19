@@ -1,9 +1,10 @@
 #pragma once
+#include "gesture_settings_defaults.h"
 #include "edge_tracker.h"
 #include <array>
 namespace touchtoys::input {
 struct TopEdgeConfig {
-    double left=100./3,right=100./3,height=3;
+    double left=100./3,right=100./3,height=gesture_defaults::CompatibilityTopDefaultDip;
     // Canonical order matches persisted CompatibilityRegionOpacity and Edge.
     std::array<double,5> opacity{0.,.2,0.,0.,.2};
     bool operator==(const TopEdgeConfig&) const=default;

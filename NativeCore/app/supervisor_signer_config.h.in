@@ -7,5 +7,8 @@
 #cmakedefine01 TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER
 namespace touchtoys::app {
 inline constexpr wchar_t SupervisorConfiguredSignerPin[]=L"@TOUCHTOYS_SUPERVISOR_SIGNER_SHA256@";
+inline constexpr wchar_t FormalPackageFamily[]=L"@formal_family@";
+inline constexpr wchar_t FormalHostAumid[]=L"@formal_family@!@formal_host_id@";
+inline constexpr wchar_t FormalCoreAumid[]=L"@formal_family@!@formal_core_id@";
 inline constexpr bool SupervisorReleaseApproved=TOUCHTOYS_SUPERVISOR_RELEASE_APPROVED!=0;
 }

@@ -27,7 +27,7 @@ public static class GestureGeometry
     public static bool CancelWheel(double radius,bool enabled,double multiplier=2) => enabled && radius > 110 * multiplier;
     // Restore the centered indicator's usable touch halo. The saved thickness is
     // additional vertical room, not a taskbar-wide strip detached from the indicator.
-    internal static (int X,int Y,int Width,int Height) CompatibilityBottomTarget(int left,int top,int width,int height,int barTop,int barWidth,int barHeight,double scale,double dip=3)
+    internal static (int X,int Y,int Width,int Height) CompatibilityBottomTarget(int left,int top,int width,int height,int barTop,int barWidth,int barHeight,double scale,double dip=GestureSettingsDefaults.CompatibilityBottomDefaultDip)
     {
         if(width<1||height<1)throw new ArgumentOutOfRangeException(nameof(width));
         int hitWidth=Math.Clamp(barWidth+(int)Math.Round(24*scale),1,width);

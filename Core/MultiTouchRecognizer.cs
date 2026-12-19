@@ -37,7 +37,7 @@ internal sealed class MultiTouchRecognizer
         double accuracy=Math.Clamp((strictness-30)/60,0,1);
         if(down){
             if(fingers.Count==0)started=now;
-            if(releasing||now-started>220||fingers.ContainsKey(id)||fingers.Count>=5)invalid=true;
+            if(releasing||now-started>220||fingers.ContainsKey(id)||fingers.Count>=GestureSettingsDefaults.MaxTouchContacts)invalid=true;
             if(!fingers.ContainsKey(id))fingers[id]=new(){X=x,Y=y,LastX=x,LastY=y};
             peak=Math.Max(peak,fingers.Values.Count(f=>f.Active));
             foreach(var f in fingers.Values)if(Distance(x-f.X,y-f.Y)>maxSpacing)invalid=true;
@@ -49,7 +49,7 @@ internal sealed class MultiTouchRecognizer
         }
         if(fingers.Count==0||fingers.Values.Any(f=>f.Active))return null;
         Match? result=null;
-        if(!invalid&&peak==fingers.Count&&peak is >=1 and <=5){
+        if(!invalid&&peak==fingers.Count&&peak is >=1 and <=GestureSettingsDefaults.MaxTouchContacts){
             double elapsed=now-started,dx=fingers.Values.Average(f=>f.LastX-f.X),dy=fingers.Values.Average(f=>f.LastY-f.Y);
             string? gesture=null;
             if(fingers.Values.All(f=>f.MaxDistance<=24-20*accuracy))gesture=elapsed>=holdMilliseconds&&elapsed<=10000?"Hold":elapsed<=500?"Tap":null;
