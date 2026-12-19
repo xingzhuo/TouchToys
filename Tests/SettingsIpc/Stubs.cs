@@ -1,0 +1,2 @@
+namespace TouchAssistant.Native { internal static class SystemInputControl { public static void RestoreSaved(string directory){} } }
+namespace TouchAssistant.Services { internal static class Diagnostics { public static void Error(Exception error,string tag){} public static void State(string tag,string details){} } }

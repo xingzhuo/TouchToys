@@ -1,0 +1,5 @@
+// Embedded content hashes ensure Visual Studio rebuilds this resource when either input changes.
+// localization: @localization_hash@
+// defaults: @defaults_hash@
+101 RCDATA "@CMAKE_CURRENT_SOURCE_DIR@/../Assets/Localization.tsv"
+102 RCDATA "@CMAKE_CURRENT_SOURCE_DIR@/app/default_settings.json"

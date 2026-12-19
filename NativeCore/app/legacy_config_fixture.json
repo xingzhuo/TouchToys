@@ -1,0 +1,179 @@
+{
+    "SchemaVersion":  11,
+    "PanelMaterial":  6,
+    "NativeControlCenterMaterial":  4,
+    "ControlCenterScale":  5,
+    "ShowBottomIndicator":  false,
+    "CompatibilityLeftWidth":  2,
+    "CompatibilityRightWidth":  90,
+    "CompatibilityRegionOpacity":  [
+                                       0,
+                                       2,
+                                       0,
+                                       0,
+                                       -1
+                                   ],
+    "MultiTouch":  {
+                       "Enabled":  true,
+                       "HoldOnRelease":  false,
+                       "MaxSpacing":  1,
+                       "HoldSeconds":  5,
+                       "MatchStrictness":  100,
+                       "GestureSchema":  0,
+                       "EdgeEnabled":  false,
+                       "Bindings":  [
+                                        {
+                                            "Fingers":  2,
+                                            "Gesture":  "Tap",
+                                            "Action":  {
+                                                           "Kind":  1,
+                                                           "Command":  "Desktop"
+                                                       }
+                                        },
+                                        {
+                                            "Fingers":  2,
+                                            "Gesture":  "Tap",
+                                            "Action":  {
+                                                           "Kind":  1,
+                                                           "Command":  "StartMenu"
+                                                       }
+                                        },
+                                        {
+                                            "Fingers":  1,
+                                            "Gesture":  "Tap",
+                                            "Action":  {
+                                                           "Kind":  1,
+                                                           "Command":  "Desktop"
+                                                       }
+                                        },
+                                        {
+                                            "Fingers":  2,
+                                            "Gesture":  "Custom",
+                                            "Points":  [
+                                                           {
+                                                               "X":  0,
+                                                               "Y":  0
+                                                           },
+                                                           {
+                                                               "X":  80,
+                                                               "Y":  0
+                                                           }
+                                                       ],
+                                            "Paths":  [
+                                                          [
+                                                              {
+                                                                  "X":  0,
+                                                                  "Y":  0
+                                                              },
+                                                              {
+                                                                  "X":  80,
+                                                                  "Y":  0
+                                                              }
+                                                          ],
+                                                          [
+                                                              {
+                                                                  "X":  0,
+                                                                  "Y":  0
+                                                              }
+                                                          ]
+                                                      ],
+                                            "Action":  {
+                                                           "Kind":  2,
+                                                           "Command":  "notepad.exe",
+                                                           "Keys":  [
+                                                                        256
+                                                                    ]
+                                                       }
+                                        },
+                                        {
+                                            "Fingers":  1,
+                                            "Gesture":  "Hold",
+                                            "Action":  {
+                                                           "Kind":  3,
+                                                           "Keys":  [
+                                                                        256
+                                                                    ]
+                                                       }
+                                        }
+                                    ]
+                   },
+    "EdgeGestures":  [
+                         {
+                             "Kind":  1,
+                             "Command":  "Stage"
+                         },
+                         {
+                             "Kind":  1,
+                             "Command":  "ControlCenter"
+                         },
+                         {
+                             "Kind":  1,
+                             "Command":  "Overview"
+                         },
+                         {
+                             "Kind":  1,
+                             "Command":  "NotificationCenter",
+                             "Enabled":  false
+                         },
+                         {
+
+                         }
+                     ],
+    "IndicatorActions":  {
+                             "Left":  {
+                                          "Kind":  3,
+                                          "Keys":  [
+                                                       17,
+                                                       517
+                                                   ]
+                                      },
+                             "Tap":  {
+                                         "Kind":  1,
+                                         "Command":  "StartMenu",
+                                         "Enabled":  false
+                                     }
+                         },
+    "GestureApps":  [
+                        {
+                            "Target":  "C:\\Apps\\Editor.exe",
+                            "Options":  {
+                                            "Enabled":  false,
+                                            "Bindings":  [
+
+                                                         ]
+                                        }
+                        }
+                    ],
+    "ArkProfiles": [{"Options":{"ArkEnabled":true,"ArkSize":150},"Follow":false,"Buttons":[{"Pinned":true,"X":-100,"Y":20,"FixedX":80,"FixedY":100,"Action":{"Kind":3,"Keys":[17,67]}}]},{"Target":"C:\\Apps\\Editor.exe","Options":{"ArkEnabled":false}}],
+    "VirtualTouchpad":{"Enabled":true,"Width":1000,"Height":100,"ButtonPlacement":"Left","GestureHoldSeconds":0.2,"X":-150,"Y":200,"MiddleActions":{"Tap":{"Kind":0}},"Gestures":[{"Fingers":2,"Gesture":"PinchOut","Action":{"Kind":0}},{"Fingers":3,"Gesture":"Up","Action":{"Kind":1,"Command":"Overview"}}]},
+    "Dial":{"Size":400,"Sensitivity":5,"MouseEnabled":false,"Tap":{"Kind":3,"Keys":[65]},"Tools":[{"Name":"Scroll","Preset":"Scroll","Clockwise":{"Kind":0,"Enabled":true},"CounterClockwise":{"Enabled":false}}]},
+    "DialApps":[{"Target":"C:\\Apps\\Editor.exe","Options":{"Size":100}}],
+    "Gamepad":{"Enabled":true,"ActiveLayout":1,"SlideInput":false,"Layouts":[{"Name":"Default","Controls":[{"Joystick":true,"Size":180}],"Shield":{"Enabled":true,"Width":50}},{"Name":"Editor","Target":"C:\\Apps\\Editor.exe","Controls":[]}],"Controls":[{"DPad":true,"Joystick":true,"Size":90,"Directions":[{"Kind":3,"Keys":[87]}]}]},
+    "XboxDefaultsAdded":true,
+    "PhysicalKeys":[{"Source":"Xbox","GamepadButtons":65536,"XboxTrigger":"LongPress","HoldSeconds":0.1,"CancelOnRelease":true,"WheelConfirmWithA":false,"Action":{"Kind":3,"Keys":[65]}},{"Source":"PenTail","PenGesture":"LongPress","WheelConfirmWithA":true,"Action":{"Kind":1,"Command":"Wheel"}},{"Source":"Keyboard","Keys":[162,65],"Action":{"Kind":3,"Keys":[66]}},{"Source":"Other","Keys":[65536,175],"Action":{"Kind":3,"Keys":[67]}}],
+    "IdleOpacity": 0.3,
+    "IdleSeconds": 3,
+    "BallShakeToClose": false,
+    "BallApps": [{"Target":"C:\\Apps\\Editor.exe","Gestures":[{"Kind":1,"Command":"Desktop"}]}],
+    "BallSize":  150,
+    "HoldSeconds":  0.01,
+    "BallX":  -100,
+    "BallY":  200,
+    "WheelCancelOutside":  true,
+    "WheelCancelRadius":  8,
+    "Gestures":  [
+                     {
+                         "Enabled":  true,
+                         "Keys":  [
+                                      17,
+                                      67
+                                  ],
+                         "Kind":  3
+                     },
+                     {
+                         "Command":  "ControlCenter",
+                         "Enabled":  false,
+                         "Kind":  1
+                     }
+                 ]
+}

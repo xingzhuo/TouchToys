@@ -1,0 +1,171 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>TouchAssistant</RootNamespace>
+    <Version>0.8.55</Version>
+    <AssemblyName>TouchToys</AssemblyName>
+    <Product>TouchToys</Product>
+    <Title>TouchToys</Title>
+    <AssemblyTitle>TouchToys</AssemblyTitle>
+    <Description>TouchToys</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;tools\**</DefaultItemExcludes>
+    <ApplicationIcon>Assets\TouchToys.ico</ApplicationIcon>
+    <ApplicationManifest Condition="'$(EnableUIAccess)' != 'true'">app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(EnableUIAccess)' == 'true'">app.uiaccess.manifest</ApplicationManifest>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x86'">win-x86</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <IntermediateOutputPath Condition="'$(EnableUIAccess)' == 'true'">obj\$(Platform)\UIAccess\</IntermediateOutputPath>
+    <OutputPath Condition="'$(EnableUIAccess)' == 'true'">bin\$(Platform)\UIAccess\</OutputPath>
+    <TieredPGO>true</TieredPGO>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableMsixTooling>false</EnableMsixTooling>
+  </PropertyGroup>
+  <ItemGroup><Compile Remove="Native\PanelDwmPreview.cs" /></ItemGroup>
+  <PropertyGroup Condition="'$(HybridAcceptanceOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);HYBRID_ACCEPTANCE_ONLY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HybridAcceptanceOnly)' == 'true'">
+    <AssemblyMetadata Include="TouchToys.HybridAcceptanceOnly" Value="true" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(HybridAcceptanceOnly)' != 'true'">
+    <DefineConstants>$(DefineConstants);ORDINARY_ORIGINAL_HOST</DefineConstants>
+  </PropertyGroup>
+  <!-- Five-role leased preview code is test-only. The ordinary host still
+       uses PanelAtriumBridge + BallGlassStyle for optional Center/Stage. -->
+  <ItemGroup Condition="'$(HybridAcceptanceOnly)' != 'true'">
+    <Compile Remove="Native\BallPresentationSession.cs;Native\BallGlassReentry.cs;Native\BallPointerQueue.cs;Native\PadGlassGeometry.cs;Native\GamepadGlassGeometry.cs;Native\OriginalGlassBridge.cs;Native\PresentationProcessGuard.cs;Native\PresentationTouchWindow.cs;Native\PresentationTouchContacts.cs;Native\PresentationRawContacts.cs;Native\PresentationSlottedContacts.cs;Native\GamepadPresentationLayout.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(HintLifecycleChecks)' == 'true'">
+    <DefineConstants>$(DefineConstants);HINT_LIFECYCLE_CHECKS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Localization.tsv" LogicalName="TouchToys.Localization.tsv" />
+    <Content Include="Assets\TabletButtons\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="USER_GUIDE.md;CHANGELOG.md;DIAL_RESEARCH.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\TouchToys.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\TouchToys.ico" CopyToOutputDirectory="PreserveNewest" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Compile Remove="Tests\**\*.cs" />
+    <EmbeddedResource Remove="Tests\**\*" />
+    <None Remove="Tests\**\*" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260804001" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HintLifecycleChecks)' == 'true'">
+    <Compile Include="Tests/HintLifecycle/Checks.cs" />
+    <Compile Include="Tests/HintLifecycle/GlobalEdgeChecks.cs" />
+  </ItemGroup>
+  <!-- Optional explicit development bridge path; signed test packaging copies the Release sibling. -->
+  <PropertyGroup Condition="'$(NativeBridgePath)' != ''">
+    <DefineConstants>$(DefineConstants);ORIGINAL_HOST_ROUTING</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(NativeBridgePath)' != ''">
+    <Content Include="$(NativeBridgePath)" Link="TouchToysWinUIBridge.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(GameInputEventAcceptance)' == 'true' And '$(NativeBridgePath)' != ''">
+    <DefineConstants>$(DefineConstants);GAMEINPUT_EVENT_ACCEPTANCE</DefineConstants>
+  </PropertyGroup>
+  <!-- Use an explicit architecture-matched build output, never discover a
+       stale DLL from another build tree. Acceptance packaging signs this file. -->
+  <ItemGroup Condition="'$(NativeGlassBridgePath)' != '' And '$(FormalHybrid)' != 'true'">
+    <Content Include="$(NativeGlassBridgePath)" Link="TouchToysOriginalGlassBridge.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Formal hybrid is the single ordinary UI host with a panel-only native DLL.
+       Do not promote physical glass, GameInput or supervised-host acceptance. -->
+  <PropertyGroup Condition="'$(FormalHybrid)' == 'true'">
+    <DefineConstants>$(DefineConstants);FORMAL_HYBRID</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(FormalHybrid)' == 'true'">
+    <AssemblyMetadata Include="TouchToys.FormalHybrid" Value="true" />
+    <Content Include="$(NativeGlassBridgePath)" Link="TouchToysPanelGlassBridge.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="NativeCore/render/ATRIUM-LICENSE.txt" Link="ATRIUM-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Shared SDK is a packaged-only candidate. Keep .NET app-local for the
+       signed UIAccess process; never resolve its host from a user-controlled runtime path. -->
+  <PropertyGroup Condition="'$(SharedWindowsAppSDK)' == 'true'">
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SharedWindowsAppSDK)' == 'true'">
+    <AssemblyMetadata Include="TouchToys.SharedWindowsAppSDK" Value="true" />
+  </ItemGroup>
+  <Target Name="ValidateSharedWindowsAppSDK" BeforeTargets="PrepareForBuild" Condition="'$(SharedWindowsAppSDK)' == 'true'">
+    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(WindowsAppSDKSelfContained)' != 'false' Or '$(SelfContained)' != 'true' Or '$(WindowsAppSdkBootstrapInitialize)' != 'false'" Text="Shared Windows App SDK requires the formal packaged candidate, static framework dependency and app-local .NET." />
+  </Target>
+  <PropertyGroup Condition="'$(SupervisorFunctionalTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);SUPERVISOR_FUNCTIONAL_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SupervisorFunctionalTest)' == 'true'">
+    <AssemblyMetadata Include="TouchToys.SupervisorFunctionalTest" Value="true" />
+  </ItemGroup>
+  <Target Name="ValidateSupervisorFunctionalTest" BeforeTargets="PrepareForBuild" Condition="'$(SupervisorFunctionalTest)' == 'true'">
+    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(EnableUIAccess)' != 'true' Or '$(HybridAcceptanceOnly)' == 'true'" Text="Functional supervisor test requires the full UIAccess host." />
+  </Target>
+  <Target Name="ValidateFormalHybrid" BeforeTargets="PrepareForBuild" Condition="'$(FormalHybrid)' == 'true'">
+    <Error Condition="'$(HybridAcceptanceOnly)' == 'true' Or '$(OriginalPanelAcceptance)' == 'true' Or '$(GameInputEventAcceptance)' == 'true'" Text="Formal hybrid cannot include any acceptance-only build flavor." />
+    <Error Condition="'$(EnableUIAccess)' != 'true' Or '$(NativeBridgePath)' == '' Or '$(NativeGlassBridgePath)' == ''" Text="Formal hybrid requires UIAccess and both explicit architecture-matched native DLL paths." />
+    <Error Condition="'$([System.IO.Path]::GetFileName($(NativeGlassBridgePath)))' != 'TouchToysPanelGlassBridge.dll'" Text="Formal hybrid requires the panel-only DLL, not the legacy role-preview bridge." />
+  </Target>
+  <PropertyGroup Condition="'$(HybridAcceptanceOnly)' == 'true' And '$(NativeGlassBridgePath)' != ''">
+    <DefineConstants>$(DefineConstants);ATRIUM_PANEL_ACCEPTANCE</DefineConstants>
+  </PropertyGroup>
+  <!-- Full original host, not a second acceptance-only resident. Explicit local
+       material acceptance does not authorize native input acceptance. -->
+  <PropertyGroup Condition="'$(OriginalPanelAcceptance)' == 'true'">
+    <DefineConstants>$(DefineConstants);ATRIUM_PANEL_ACCEPTANCE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OriginalPanelAcceptance)' == 'true'">
+    <AssemblyMetadata Include="TouchToys.OriginalPanelAcceptance" Value="true" />
+  </ItemGroup>
+  <Target Name="ValidateOriginalPanelAcceptance" BeforeTargets="PrepareForBuild" Condition="'$(OriginalPanelAcceptance)' == 'true'">
+    <Error Condition="'$(HybridAcceptanceOnly)' == 'true' Or '$(GameInputEventAcceptance)' == 'true'" Text="Original panel acceptance requires the ordinary original host, not hybrid or GameInput acceptance." />
+    <Error Condition="'$(NativeGlassBridgePath)' == '' Or '$(NativeBridgePath)' == ''" Text="Original panel acceptance requires both explicit native DLL paths." />
+  </Target>
+  <Target Name="MarkOriginalPanelAcceptance" AfterTargets="Publish" Condition="'$(OriginalPanelAcceptance)' == 'true'">
+    <WriteLinesToFile File="$(PublishDir)original-panel-acceptance.txt" Lines="Ordinary original host; local Atrium panel acceptance only. Not for Store submission." Overwrite="true" />
+  </Target>
+  <Target Name="ValidateNativeBridgePath" BeforeTargets="PrepareForBuild" Condition="'$(NativeBridgePath)' != ''">
+    <Error Condition="!Exists('$(NativeBridgePath)')" Text="Explicit WinUI bridge not found: $(NativeBridgePath)" />
+  </Target>
+  <Target Name="ValidateNativeGlassBridgePath" BeforeTargets="PrepareForBuild" Condition="'$(NativeGlassBridgePath)' != ''">
+    <Error Condition="!Exists('$(NativeGlassBridgePath)')" Text="Explicit Atrium panel bridge not found: $(NativeGlassBridgePath)" />
+  </Target>
+  <!-- Unpackaged WinUI's generated PRI/XBF are build outputs, but this SDK does not
+       automatically include the project resources in a folder publish. -->
+  <!-- Keep merged manifests separate: SDK timestamp-only caching can otherwise reuse
+       the ordinary manifest when switching EnableUIAccess without a clean build. -->
+  <Target Name="SelectUIAccessMergedManifest" AfterTargets="GetNewAppManifestValues" Condition="'$(EnableUIAccess)' == 'true' And '$(WindowsAppSDKSelfContained)' == 'true'">
+    <ItemGroup><Manifest Remove="$(ApplicationManifest)" /></ItemGroup>
+    <PropertyGroup><ApplicationManifest>$(SelfContainedIntermediateOutputPath)Manifests\app.uiaccess.manifest</ApplicationManifest></PropertyGroup>
+    <ItemGroup><Manifest Include="$(ApplicationManifest)" /></ItemGroup>
+  </Target>
+  <Target Name="IncludeWinUIProjectResourcesInPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)$(AssemblyName).pri" Condition="Exists('$(TargetDir)$(AssemblyName).pri')">
+        <RelativePath>$(AssemblyName).pri</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(TargetDir)App.xbf" Condition="Exists('$(TargetDir)App.xbf')">
+        <RelativePath>App.xbf</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>
+
+

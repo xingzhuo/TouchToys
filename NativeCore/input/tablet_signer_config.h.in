@@ -1,0 +1,4 @@
+#pragma once
+namespace touchtoys::input {
+inline constexpr wchar_t TabletConfiguredSignerPin[]=L"@TOUCHTOYS_TABLET_SIGNER_SHA256@";
+}

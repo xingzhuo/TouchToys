@@ -1,0 +1,2893 @@
+{
+  "Language": "system",
+  "RunOnlyInTabletMode": false,
+  "ShowModeSwitchNotifications": true,
+  "PanelSolidColor": "#202020",
+  "AppearanceColorMode": 0,
+  "XboxDefaultsAdded": true,
+  "WheelConfirmWithA": false,
+  "PanelTransition": "Fade",
+  "PanelTransitions": {
+    "Stage": "Slide"
+  },
+  "NativeControlCenterMaterial": null,
+  "CustomGlass": {
+    "BlurLod": 3,
+    "BlurMix": 0.35,
+    "RefractionDip": 18,
+    "Dispersion": 0.1,
+    "Transparency": 0.9,
+    "Tint": "#FFFFFF",
+    "Highlight": 0.35,
+    "Shadow": 0.2
+  },
+  "GlassCustomSampleRate": false,
+  "GlassSampleRate": 10,
+  "PanelMaterials": {},
+  "ControlCenterCornerRadius": 8,
+  "PanelMaterial": 1,
+  "Gamepad": {
+    "AutoSwitchEnglish": true,
+    "SlideInput": true,
+    "FastRepeat": true,
+    "ShowLayoutSelector": false,
+    "LayoutSelector": {
+      "BackgroundColor": "#141414",
+      "OutlineColor": "#FFFFFF",
+      "CenterColor": "#FFFFFF",
+      "Opacity": 1,
+      "IdleOpacity": 0.45,
+      "WorkLeft": 0,
+      "WorkTop": 0,
+      "WorkWidth": 0,
+      "WorkHeight": 0,
+      "Appearance": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.9
+      },
+      "Joystick": false,
+      "DPad": false,
+      "Name": "\u9009\u62E9\u5E03\u5C40",
+      "Size": 72,
+      "Style": "Rounded",
+      "Width": 160,
+      "Height": 48,
+      "CornerRadius": 16,
+      "Text": "",
+      "Icon": "",
+      "X": null,
+      "Y": null,
+      "Action": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "CenterTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "CenterDoubleTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Directions": [
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            87
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            87,
+            68
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            68
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            68,
+            83
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            83
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            83,
+            65
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            65
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            65,
+            87
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      ]
+    },
+    "Layouts": [
+      {
+        "Target": "",
+        "Shields": [
+          {
+            "Name": "\u9632\u8BEF\u89E6\u533A\u57DF",
+            "Enabled": false,
+            "Width": 900,
+            "Height": 360,
+            "X": null,
+            "Y": null
+          }
+        ],
+        "ScanCodeInput": false,
+        "Name": "\u9ED8\u8BA4\u5E03\u5C40",
+        "Controls": [
+          {
+            "BackgroundColor": "#141414",
+            "OutlineColor": "#FFFFFF",
+            "CenterColor": "#FFFFFF",
+            "Opacity": 1,
+            "IdleOpacity": 0.45,
+            "WorkLeft": 0,
+            "WorkTop": 0,
+            "WorkWidth": 0,
+            "WorkHeight": 0,
+            "Appearance": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.9
+            },
+            "Joystick": true,
+            "DPad": false,
+            "Name": "\u6447\u6746",
+            "Size": 180,
+            "Style": "Circle",
+            "Width": 180,
+            "Height": 180,
+            "CornerRadius": 16,
+            "Text": "",
+            "Icon": "",
+            "X": null,
+            "Y": null,
+            "Action": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterDoubleTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "Directions": [
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87,
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68,
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83,
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65,
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              }
+            ]
+          },
+          {
+            "BackgroundColor": "#141414",
+            "OutlineColor": "#FFFFFF",
+            "CenterColor": "#FFFFFF",
+            "Opacity": 1,
+            "IdleOpacity": 0.45,
+            "WorkLeft": 0,
+            "WorkTop": 0,
+            "WorkWidth": 0,
+            "WorkHeight": 0,
+            "Appearance": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.9
+            },
+            "Joystick": false,
+            "DPad": false,
+            "Name": "\u6309\u94AE 1",
+            "Size": 72,
+            "Style": "Circle",
+            "Width": 72,
+            "Height": 72,
+            "CornerRadius": 16,
+            "Text": "",
+            "Icon": "",
+            "X": null,
+            "Y": null,
+            "Action": {
+              "Enabled": true,
+              "Kind": 3,
+              "Command": "",
+              "Keys": [
+                32
+              ],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterDoubleTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "Directions": [
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87,
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68,
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83,
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65,
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              }
+            ]
+          },
+          {
+            "BackgroundColor": "#141414",
+            "OutlineColor": "#FFFFFF",
+            "CenterColor": "#FFFFFF",
+            "Opacity": 1,
+            "IdleOpacity": 0.45,
+            "WorkLeft": 0,
+            "WorkTop": 0,
+            "WorkWidth": 0,
+            "WorkHeight": 0,
+            "Appearance": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.9
+            },
+            "Joystick": false,
+            "DPad": false,
+            "Name": "\u6309\u94AE 2",
+            "Size": 72,
+            "Style": "Circle",
+            "Width": 72,
+            "Height": 72,
+            "CornerRadius": 16,
+            "Text": "",
+            "Icon": "",
+            "X": null,
+            "Y": null,
+            "Action": {
+              "Enabled": true,
+              "Kind": 3,
+              "Command": "",
+              "Keys": [
+                69
+              ],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "CenterDoubleTap": {
+              "Enabled": true,
+              "Kind": 0,
+              "Command": "",
+              "Keys": [],
+              "Icon": "",
+              "IconPath": "",
+              "IconFont": "Segoe Fluent Icons",
+              "AppearanceDestination": 3,
+              "Label": "",
+              "TextColor": "#FFFFFF",
+              "TextOpacity": 0.8
+            },
+            "Directions": [
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  87,
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  68,
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  83,
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              },
+              {
+                "Enabled": true,
+                "Kind": 3,
+                "Command": "",
+                "Keys": [
+                  65,
+                  87
+                ],
+                "Icon": "",
+                "IconPath": "",
+                "IconFont": "Segoe Fluent Icons",
+                "AppearanceDestination": 3,
+                "Label": "",
+                "TextColor": "#FFFFFF",
+                "TextOpacity": 0.8
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "ActiveLayout": 0,
+    "Enabled": false,
+    "Controls": [
+      {
+        "BackgroundColor": "#141414",
+        "OutlineColor": "#FFFFFF",
+        "CenterColor": "#FFFFFF",
+        "Opacity": 1,
+        "IdleOpacity": 0.45,
+        "WorkLeft": 0,
+        "WorkTop": 0,
+        "WorkWidth": 0,
+        "WorkHeight": 0,
+        "Appearance": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.9
+        },
+        "Joystick": true,
+        "DPad": false,
+        "Name": "\u6447\u6746",
+        "Size": 180,
+        "Style": "Circle",
+        "Width": 180,
+        "Height": 180,
+        "CornerRadius": 16,
+        "Text": "",
+        "Icon": "",
+        "X": null,
+        "Y": null,
+        "Action": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterDoubleTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Directions": [
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87,
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68,
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83,
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65,
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        ]
+      },
+      {
+        "BackgroundColor": "#141414",
+        "OutlineColor": "#FFFFFF",
+        "CenterColor": "#FFFFFF",
+        "Opacity": 1,
+        "IdleOpacity": 0.45,
+        "WorkLeft": 0,
+        "WorkTop": 0,
+        "WorkWidth": 0,
+        "WorkHeight": 0,
+        "Appearance": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.9
+        },
+        "Joystick": false,
+        "DPad": false,
+        "Name": "\u6309\u94AE 1",
+        "Size": 72,
+        "Style": "Circle",
+        "Width": 72,
+        "Height": 72,
+        "CornerRadius": 16,
+        "Text": "",
+        "Icon": "",
+        "X": null,
+        "Y": null,
+        "Action": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            32
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterDoubleTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Directions": [
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87,
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68,
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83,
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65,
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        ]
+      },
+      {
+        "BackgroundColor": "#141414",
+        "OutlineColor": "#FFFFFF",
+        "CenterColor": "#FFFFFF",
+        "Opacity": 1,
+        "IdleOpacity": 0.45,
+        "WorkLeft": 0,
+        "WorkTop": 0,
+        "WorkWidth": 0,
+        "WorkHeight": 0,
+        "Appearance": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.9
+        },
+        "Joystick": false,
+        "DPad": false,
+        "Name": "\u6309\u94AE 2",
+        "Size": 72,
+        "Style": "Circle",
+        "Width": 72,
+        "Height": 72,
+        "CornerRadius": 16,
+        "Text": "",
+        "Icon": "",
+        "X": null,
+        "Y": null,
+        "Action": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            69
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CenterDoubleTap": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Directions": [
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              87,
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              68,
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              83,
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          },
+          {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              65,
+              87
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "VirtualTouchpad": {
+    "MiddleActions": {
+      "Up": {
+        "Enabled": true,
+        "Kind": 3,
+        "Command": "",
+        "Keys": [
+          516
+        ],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Down": {
+        "Enabled": true,
+        "Kind": 3,
+        "Command": "",
+        "Keys": [
+          517
+        ],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Tap": {
+        "Enabled": true,
+        "Kind": 3,
+        "Command": "",
+        "Keys": [
+          515
+        ],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "DoubleTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "TripleTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Hold": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    "Gestures": [
+      {
+        "Name": "\u81EA\u5B9A\u4E49\u5F62\u72B6",
+        "Points": [],
+        "Paths": [],
+        "Fingers": 2,
+        "Gesture": "PinchOut",
+        "Action": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            17,
+            516
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      },
+      {
+        "Name": "\u81EA\u5B9A\u4E49\u5F62\u72B6",
+        "Points": [],
+        "Paths": [],
+        "Fingers": 2,
+        "Gesture": "PinchIn",
+        "Action": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            17,
+            517
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      }
+    ],
+    "GestureHoldSeconds": 0.5,
+    "IdleOpacity": 0.4,
+    "JoystickEnabled": true,
+    "RightJoystickEnabled": true,
+    "RightJoystickSize": 80,
+    "RightJoystickX": 90,
+    "RightJoystickY": 110,
+    "RightJoystickTap": {
+      "Enabled": true,
+      "Kind": 3,
+      "Command": "",
+      "Keys": [
+        514
+      ],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "ButtonsOnTop": false,
+    "ButtonPlacement": null,
+    "MiddleWidth": 36,
+    "MiddleHeight": 64,
+    "JoystickSize": 80,
+    "JoystickX": 270,
+    "JoystickY": 110,
+    "JoystickTap": {
+      "Enabled": true,
+      "Kind": 3,
+      "Command": "",
+      "Keys": [
+        513
+      ],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "ShakeToClose": true,
+    "Enabled": false,
+    "Width": 360,
+    "Height": 260,
+    "Opacity": 0.75,
+    "X": null,
+    "Y": null
+  },
+  "MouseJoysticks": {
+    "Migrated": true,
+    "Pointer": {
+      "Enabled": false,
+      "ShakeToClose": true,
+      "X": null,
+      "Y": null,
+      "Size": 80,
+      "Opacity": 0.75,
+      "Tap": {
+        "Enabled": true,
+        "Kind": 3,
+        "Command": "",
+        "Keys": [
+          513
+        ],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    "RightDrag": {
+      "Enabled": false,
+      "ShakeToClose": true,
+      "X": null,
+      "Y": null,
+      "Size": 80,
+      "Opacity": 0.75,
+      "Tap": {
+        "Enabled": true,
+        "Kind": 3,
+        "Command": "",
+        "Keys": [
+          514
+        ],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    }
+  },
+  "TouchKeyboardOpacity": 100,
+  "TouchpadOpacity": 100,
+  "AutoTouchpadOpacity": true,
+  "AutoNativeInputOpacity": true,
+  "NativeInputOpacityTarget": "",
+  "TouchpadOpacityTarget": "",
+  "MultiTouch": {
+    "Enabled": false,
+    "HoldOnRelease": true,
+    "GestureSchema": 1,
+    "EdgeEnabled": true,
+    "EdgeCompatibilityMode": true,
+    "TransparentEdgeMode": false,
+    "MatchStrictness": 60,
+    "MaxSpacing": 800,
+    "HoldSeconds": 0.2,
+    "Bindings": []
+  },
+  "TabletButtons": {
+    "UsagePage": 1,
+    "Usage": 13,
+    "InputPath": "",
+    "VolumeDevice": "",
+    "VolumeMode": "None",
+    "Actions": {
+      "0": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "1": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "2": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "3": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "4": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "5": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "6": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "7": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "8": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "9": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "10": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "11": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "12": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "13": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "14": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    }
+  },
+  "TabletBindingsMigrated": true,
+  "PhysicalKeys": [
+    {
+      "Source": "Keyboard",
+      "GamepadButtons": 0,
+      "PenGesture": "Click",
+      "XboxTrigger": "Press",
+      "HoldSeconds": 0.6,
+      "CancelOnRelease": false,
+      "WheelConfirmWithA": null,
+      "Name": "\u53CC\u51FB\u7535\u6E90\u6309\u952E",
+      "Keys": [
+        65536,
+        65536
+      ],
+      "Action": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    {
+      "Source": "Keyboard",
+      "GamepadButtons": 0,
+      "PenGesture": "Click",
+      "XboxTrigger": "Press",
+      "HoldSeconds": 0.6,
+      "CancelOnRelease": false,
+      "WheelConfirmWithA": null,
+      "Name": "\u4E09\u51FB\u7535\u6E90\u6309\u952E",
+      "Keys": [
+        65536,
+        65536,
+        65536
+      ],
+      "Action": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    {
+      "Source": "Keyboard",
+      "GamepadButtons": 0,
+      "PenGesture": "Click",
+      "XboxTrigger": "Press",
+      "HoldSeconds": 0.6,
+      "CancelOnRelease": false,
+      "WheelConfirmWithA": null,
+      "Name": "\u7535\u6E90\u6309\u952E \u002B \u97F3\u91CF\u002B",
+      "Keys": [
+        65536,
+        175
+      ],
+      "Action": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    {
+      "Source": "Keyboard",
+      "GamepadButtons": 0,
+      "PenGesture": "Click",
+      "XboxTrigger": "Press",
+      "HoldSeconds": 0.6,
+      "CancelOnRelease": false,
+      "WheelConfirmWithA": null,
+      "Name": "\u7535\u6E90\u6309\u952E \u002B \u97F3\u91CF-",
+      "Keys": [
+        65536,
+        174
+      ],
+      "Action": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    },
+    {
+      "Source": "Xbox",
+      "GamepadButtons": 197376,
+      "PenGesture": "Click",
+      "XboxTrigger": "Press",
+      "HoldSeconds": 0.6,
+      "CancelOnRelease": false,
+      "WheelConfirmWithA": null,
+      "Name": "XBOX\u624B\u67C4\u73AF\u5F62\u83DC\u5355",
+      "Keys": [],
+      "Action": {
+        "Enabled": true,
+        "Kind": 1,
+        "Command": "Wheel",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      }
+    }
+  ],
+  "Dial": {
+    "Sensitivity": 1,
+    "RotationSound": false,
+    "MouseEnabled": true,
+    "Size": 164,
+    "Opacity": 1,
+    "IdleOpacity": 0.35,
+    "IdleSeconds": 3,
+    "HoldSeconds": 0.2,
+    "OuterColor": "#000000",
+    "InnerColor": "#3A3A3A",
+    "MoveOutline": true,
+    "CenterToolHint": true,
+    "ShakeToClose": true,
+    "X": null,
+    "Y": null,
+    "DoubleTap": {
+      "Enabled": true,
+      "Kind": 0,
+      "Command": "",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "Tools": [
+      {
+        "Name": "\u97F3\u91CF",
+        "Preset": "Volume",
+        "Tap": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            173
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Clockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CounterClockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      },
+      {
+        "Name": "\u6EDA\u52A8",
+        "Preset": "Scroll",
+        "Tap": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            173
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Clockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CounterClockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      },
+      {
+        "Name": "\u7F29\u653E",
+        "Preset": "Zoom",
+        "Tap": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            173
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Clockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CounterClockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      },
+      {
+        "Name": "\u64A4\u9500",
+        "Preset": "Undo",
+        "Tap": {
+          "Enabled": true,
+          "Kind": 3,
+          "Command": "",
+          "Keys": [
+            173
+          ],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "Clockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        },
+        "CounterClockwise": {
+          "Enabled": true,
+          "Kind": 0,
+          "Command": "",
+          "Keys": [],
+          "Icon": "",
+          "IconPath": "",
+          "IconFont": "Segoe Fluent Icons",
+          "AppearanceDestination": 3,
+          "Label": "",
+          "TextColor": "#FFFFFF",
+          "TextOpacity": 0.8
+        }
+      }
+    ]
+  },
+  "BallApps": [],
+  "DialApps": [],
+  "BottomApps": [],
+  "GestureApps": [],
+  "BallShakeToClose": true,
+  "ArkShakeToClose": true,
+  "BallEnabled": true,
+  "WheelCenterHint": true,
+  "WheelCancelOutside": false,
+  "WheelCancelRadius": 2,
+  "UseSystemAccent": true,
+  "AccentColor": "#0078D4",
+  "ArkEnabled": false,
+  "ArkSize": 58,
+  "ArkOpacity": 1,
+  "ArkIdleOpacity": 0.2,
+  "ArkIdleSeconds": 2,
+  "ArkHoldSeconds": 0.2,
+  "ArkMoveOutline": true,
+  "ArkMouseEnabled": true,
+  "ArkFollow": true,
+  "ArkX": null,
+  "ArkY": null,
+  "ArkProfiles": [
+    {
+      "Options": {
+        "ArkEnabled": false,
+        "ArkSize": 58,
+        "ArkOpacity": 1,
+        "ArkIdleOpacity": 0.2,
+        "ArkIdleSeconds": 2,
+        "ArkHoldSeconds": 0.2,
+        "ArkMoveOutline": true,
+        "ArkMouseEnabled": true,
+        "ArkFollow": true,
+        "ArkX": null,
+        "ArkY": null,
+        "ArkShakeToClose": true
+      },
+      "Follow": true,
+      "AllPinned": false,
+      "Name": "\u5168\u5C40\u8BBE\u7F6E",
+      "Target": "",
+      "Color": "#30343B",
+      "BubbleColor": "#30343B",
+      "Opacity": 1,
+      "BubbleOpacity": 1,
+      "Tap": {
+        "Enabled": true,
+        "Kind": 1,
+        "Command": "ArkMenu",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "DoubleTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "TripleTap": {
+        "Enabled": true,
+        "Kind": 0,
+        "Command": "",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Drag": {
+        "Enabled": true,
+        "Kind": 1,
+        "Command": "ArkMove",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Hold": {
+        "Enabled": true,
+        "Kind": 1,
+        "Command": "ArkMove",
+        "Keys": [],
+        "Icon": "",
+        "IconPath": "",
+        "IconFont": "Segoe Fluent Icons",
+        "AppearanceDestination": 3,
+        "Label": "",
+        "TextColor": "#FFFFFF",
+        "TextOpacity": 0.8
+      },
+      "Buttons": [
+        {
+          "Pinned": false,
+          "X": -145,
+          "Y": -58,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              17,
+              67
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        },
+        {
+          "Pinned": false,
+          "X": 70,
+          "Y": -58,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              17,
+              86
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        },
+        {
+          "Pinned": false,
+          "X": -145,
+          "Y": 0,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              17,
+              65
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        },
+        {
+          "Pinned": false,
+          "X": 70,
+          "Y": 0,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              17,
+              90
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        },
+        {
+          "Pinned": false,
+          "X": -145,
+          "Y": 58,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              17,
+              89
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        },
+        {
+          "Pinned": false,
+          "X": 70,
+          "Y": 58,
+          "FixedX": null,
+          "FixedY": null,
+          "Action": {
+            "Enabled": true,
+            "Kind": 3,
+            "Command": "",
+            "Keys": [
+              13
+            ],
+            "Icon": "",
+            "IconPath": "",
+            "IconFont": "Segoe Fluent Icons",
+            "AppearanceDestination": 3,
+            "Label": "",
+            "TextColor": "#FFFFFF",
+            "TextOpacity": 0.8
+          }
+        }
+      ]
+    }
+  ],
+  "SchemaVersion": 11,
+  "Opacity": 1,
+  "IdleSeconds": 2,
+  "IdleOpacity": 0.2,
+  "HoldSeconds": 0.2,
+  "MoveOutline": true,
+  "LauncherSpacing": 4,
+  "ControlCenterScale": 1,
+  "ControlCenterOpenCount": 0,
+  "LauncherHintDismissed": false,
+  "MouseEnabled": true,
+  "SingleTapMode": false,
+  "BallSize": 58,
+  "BallColor": "#2A2F38",
+  "EdgeSwitcherEnabled": true,
+  "TopEdgeEnabled": true,
+  "TopEdgeHintShown": false,
+  "ShowSystemStatusBadge": true,
+  "TopEdgeInset": 24,
+  "TopEdgeWidthPercent": 33.333333333333336,
+  "TopEdgeHeight": 2,
+  "TopEdgeOpacity": 0,
+  "CompatibilityOpacity": 0,
+  "CompatibilityRegionOpacity": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "CompatibilityTopHeight": 3,
+  "CompatibilityBottomHeight": 3,
+  "CompatibilityLeftWidth": 33.333333333333336,
+  "CompatibilityRightWidth": 33.333333333333336,
+  "BottomGesturesEnabled": false,
+  "ShowBottomIndicator": true,
+  "CloseGuardEnabled": false,
+  "OverviewHintDismissed": false,
+  "BallX": null,
+  "BallY": null,
+  "Gestures": [
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "TaskView",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "ControlCenter",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "NextApp",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "AppSettings",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "Desktop",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "ArkToggle",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "PreviousApp",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "VirtualDial",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "ControlCenter",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 0,
+      "Command": "",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 0,
+      "Command": "",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "Move",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "Wheel",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    }
+  ],
+  "WheelMask": false,
+  "WheelMaskClock": true,
+  "EdgeGestures": [
+    {
+      "Enabled": false,
+      "Kind": 1,
+      "Command": "Stage",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "ControlCenter",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": false,
+      "Kind": 1,
+      "Command": "Overview",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": false,
+      "Kind": 1,
+      "Command": "NotificationCenter",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    {
+      "Enabled": true,
+      "Kind": 0,
+      "Command": "",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    }
+  ],
+  "IndicatorActions": {
+    "Up": {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "Overview",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "Left": {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "NextApp",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "Right": {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "PreviousApp",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "Tap": {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "StartMenu",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "DoubleTap": {
+      "Enabled": true,
+      "Kind": 1,
+      "Command": "Desktop",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    },
+    "Down": {
+      "Enabled": true,
+      "Kind": 0,
+      "Command": "",
+      "Keys": [],
+      "Icon": "",
+      "IconPath": "",
+      "IconFont": "Segoe Fluent Icons",
+      "AppearanceDestination": 3,
+      "Label": "",
+      "TextColor": "#FFFFFF",
+      "TextOpacity": 0.8
+    }
+  },
+  "Launchers": []
+}

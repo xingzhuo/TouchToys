@@ -1,0 +1,11 @@
+Tablet button integration attribution
+
+Based on https://github.com/xingzhuo/windows-tablet-button-customizer
+Copyright (c) 2026 Surface Button Bindings contributors
+MIT License: see LICENSE.txt.
+
+TouchToys uses shared read-only HID input (usage page 0001, usage 000D),
+standard system power and consumer volume usages, and a separate elevated
+helper limited to a validated ButtonConverter Consumer Control child device.
+Machine-specific device instance paths are scanned locally, never copied
+from another Surface. Recognition is independent of volume suppression.
