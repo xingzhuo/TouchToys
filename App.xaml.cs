@@ -70,8 +70,7 @@ public partial class App : Application
     private InstallerExitSignal? installerExitSignal;
     private EdgeKind? activeEdge;
     private bool settingsActive, scannerActive,reopeningSettings;
-    private GlobalTouchGestures? touchGestures;
-    internal string TouchGestureStatus=>edgeGesture?.PassiveTouchStatus??touchGestures?.Status??"全局触摸手势未启用";
+    internal string TouchGestureStatus=>edgeGesture?.PassiveTouchStatus??"全局触摸手势未启用";
     internal string DiagnosticStatus=>$"Touch={TouchGestureStatus}; ControlCenter={center?.IsOpen==true}; Stage={switcher?.IsOpen==true}; Overview={overview?.IsOpen==true}; Dial={dial?.IsVisible==true}; MediaPlaying={system.IsPlaying}; WifiAvailable={system.HasWifi}; BluetoothAvailable={system.HasBluetooth}; EdgePolicy={SystemEdgePolicy.Status}";
     private SystemInputControl? inputControl;
     internal SystemInputControl InputControl {get{if(inputControl==null){inputControl=new SystemInputControl(store.StorageDirectory);if(!isSmokeTest)inputControl.BindSettings(store);}return inputControl;}}
@@ -604,6 +603,19 @@ public partial class App : Application
     private readonly long hostConstructionTick=Environment.TickCount64;
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+#if DEBUG
+        var captureArgs=Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if(captureArgs.Length==2&&captureArgs.Contains("--smoke-test")&&captureArgs.Contains("--launcher-capture-policy-check")){
+            try{PanelDrag.CheckLauncherCapturePolicy();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"launcher-capture-policy-check.txt"),"PASS: actual WinUI GridViewItem/SelectorItem, ListViewItem, interactive controls and blank chrome.");}
+            catch(Exception error){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"launcher-capture-policy-check.txt"),error.ToString());Environment.ExitCode=1;}
+            Exit();return;
+        }
+        if(captureArgs.Length==2&&captureArgs.Contains("--smoke-test")&&captureArgs.Contains("--startup-switch-policy-check")){
+            try{await StartupToggleBinding.CheckAsync();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"startup-switch-policy-check.txt"),"PASS: WinUI startup switch pending state, successful readback, denied policy rollback and disabled backend; no OS registration changed.");}
+            catch(Exception error){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"startup-switch-policy-check.txt"),error.ToString());Environment.ExitCode=1;}
+            Exit();return;
+        }
+#endif
         Diagnostics.Event("Application","OnLaunched");
 #if SUPERVISOR_FUNCTIONAL_TEST
         if(!OriginalHostLifecycle.ConfirmFunctionalTestIdentity()){
@@ -687,7 +699,6 @@ public partial class App : Application
         if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--diagnose"||x=="--restore")){
             _=NativeDiagnosticCommand();return;
         }
-        if(Array.IndexOf(Environment.GetCommandLineArgs(),"--inject-relay-fixture") is int injector&&injector>=0){_=InjectRelayFixture(injector);return;}
         string? startupUri=AppUrlBridge.GetUriArgument(Environment.GetCommandLineArgs());
         if(hostArgs.Length==0&&string.Equals(args.Arguments?.Trim(),Core.OriginalHostArguments.StartupBrokerReentryFlag,StringComparison.Ordinal))
             hostArgs=new[]{Core.OriginalHostArguments.StartupBrokerReentryFlag};
@@ -707,11 +718,12 @@ public partial class App : Application
         bool nativeSettings = nativeV2 || Array.IndexOf(Environment.GetCommandLineArgs(), "--native-settings") >= 0;
         if (nativeSettings) startupUri = "touchtoys://native-settings";
         bool approvedResidentRoute=false,coreFallbackRoute=false;
+        bool plainInteractive=Core.OriginalHostArguments.PlainInteractiveLaunch(hostArgs,startupUri,args.Arguments,startupActivation);
         bool openWhenNotReady=!detachedResident&&supervisedHost==null&&!nativeSettings&&
             Core.OriginalHostArguments.CanShowStartupAvailability(hostArgs,startupUri,args.Arguments,startupActivation);
         void StartWithAvailableFeatures(string reason) => ShowStartupWithoutInput(reason,openWhenNotReady);
         bool earlyInstanceOwned=false,residentReclaimAttempted=false,residentReclaimed=false,residentForwardedDuringReclaim=false;
-        bool OrdinaryReclaimAllowed()=>StartupResidentReclaim.CanAttempt(hostArgs,startupUri,args.Arguments,openWhenNotReady,
+        bool OrdinaryReclaimAllowed()=>StartupResidentReclaim.CanAttempt(hostArgs,startupUri,args.Arguments,openWhenNotReady||plainInteractive,
                 detachedResident||supervisedHost!=null||nativeSettings||coreFallbackRoute)&&
                 !DesktopVisibility.Locked&&InputDesktopState.CanInteract();
         bool TryReclaimUnresponsiveResident(){
@@ -731,7 +743,7 @@ public partial class App : Application
         }
         if(!detachedResident&&supervisedHost==null&&!nativeSettings&&Core.OriginalHostArguments.IsOrdinaryActivation(hostArgs,startupUri,args.Arguments)){
             bool settingsWake=hostArgs.Length==1&&hostArgs[0]=="--settings"||startupUri=="touchtoys://native-settings";
-            int wake=startupActivation?0:settingsWake?2:startupUri==null?1:0;
+            bool demandUri=!startupActivation&&BuiltinCommands.TryGetWakeCommand(startupUri,out _);int wake=startupActivation?0:settingsWake?2:demandUri?4:startupUri==null?1:0;
             OriginalHostLifecycle.ActivationResult route;
             if(startupActivation&&startupUri==null){
                 // Try the configured Core route once. If the desktop is not ready,
@@ -739,6 +751,12 @@ public partial class App : Application
                 route=OriginalHostLifecycle.ActivateStartup(false,windowsStartupTask&&
                     !Core.OriginalHostArguments.IsStartupBrokerReentry(hostArgs));
             }else route=OriginalHostLifecycle.ActivateOrdinary(wake);
+            if(demandUri&&route is OriginalHostLifecycle.ActivationResult.LaunchRequested or OriginalHostLifecycle.ActivationResult.ExistingResident or OriginalHostLifecycle.ActivationResult.Active or OriginalHostLifecycle.ActivationResult.Starting){
+                if(!DesktopVisibility.Locked&&InputDesktopState.CanInteract()&&!await AppUrlBridge.ForwardWhenReadyAsync(startupUri!))
+                    Diagnostics.State("UrlAction","Authorized wake did not yield a ready Host.");
+                Exit();return;
+            }
+            if(demandUri&&route==OriginalHostLifecycle.ActivationResult.FallbackResidentApproved){Exit();return;}
             ordinaryBootHost=route==OriginalHostLifecycle.ActivationResult.OrdinaryResidentOnSettingsClose;
             coreFallbackRoute=route==OriginalHostLifecycle.ActivationResult.FallbackResidentApproved;
             if(coreFallbackRoute)Diagnostics.State("Core.FallbackHost","Ordinary fallback selected; keep Core until the Host reaches startup complete.");
@@ -752,7 +770,7 @@ public partial class App : Application
                 StartWithAvailableFeatures("TouchToys Core 当前处于待机状态。设置界面可以独立使用，输入功能不会在此窗口中启动。");
                 return;
             }
-            if(route==OriginalHostLifecycle.ActivationResult.ExistingResident&&openWhenNotReady&&startupUri==null){
+            if(route==OriginalHostLifecycle.ActivationResult.ExistingResident&&Core.OriginalHostArguments.ForwardSettingsToExisting(startupActivation,plainInteractive,openWhenNotReady)&&startupUri==null){
                 if(AppUrlBridge.TryForward("touchtoys://native-settings")){Exit();return;}
                 // Formal/supervised routing can return ExistingResident before the
                 // managed mutex path. Retry admission only after a verified exit.
@@ -763,7 +781,7 @@ public partial class App : Application
             }
             approvedResidentRoute=route==OriginalHostLifecycle.ActivationResult.ResidentApproved||coreFallbackRoute;
             if(route!=OriginalHostLifecycle.ActivationResult.Legacy&&!approvedResidentRoute&&!ordinaryBootHost){
-                string? requestedUri=startupUri??(hostArgs.Length==1&&hostArgs[0]=="--settings"?"touchtoys://native-settings":null);
+                string? requestedUri=startupUri??(Core.OriginalHostArguments.ForwardSettingsToExisting(startupActivation,plainInteractive,settingsWake)?"touchtoys://native-settings":null);
                 bool forwarded=requestedUri!=null&&(route is OriginalHostLifecycle.ActivationResult.Active or OriginalHostLifecycle.ActivationResult.ExistingResident)&&AppUrlBridge.TryForward(requestedUri);
                 Diagnostics.Event("OriginalHost.Activation",$"{route}; forwarded={forwarded}");
                 // Cold launch is only a request, not readiness. In dormant or
@@ -790,7 +808,7 @@ public partial class App : Application
             }
         }else gotInstance=earlyInstanceOwned||AcquireOrdinaryInstance(startupUri!=null?0:Array.Exists(Environment.GetCommandLineArgs(), x => x == "--elevated-restart") ? 5000 : 0);
         if (!gotInstance) {
-            string? uri=startupUri??(openWhenNotReady?"touchtoys://native-settings":null);
+            string? uri=startupUri??(Core.OriginalHostArguments.ForwardSettingsToExisting(startupActivation,plainInteractive,openWhenNotReady)?"touchtoys://native-settings":null);
             bool forwarded=uri!=null&&AppUrlBridge.TryForward(uri);
             Diagnostics.Event("Application",$"Existing instance; startup request forwarded={forwarded}.");
             if(!forwarded&&TryReclaimUnresponsiveResident())gotInstance=AcquireOrdinaryInstance(0);
@@ -854,8 +872,7 @@ public partial class App : Application
             installerExitSignal=InstallerExitSignal.ForPackagedHost(()=>queue.TryEnqueue(()=>settings?.Close()));
             settings.Closed += (_, _) => { installerExitSignal?.Dispose(); installerExitSignal=null; AppUrlBridge.Dispose(); store.Dispose(); Exit(); };
             AppUrlBridge.Start(uri => {
-                if (uri == "touchtoys://native-settings")
-                    queue.TryEnqueue(() => settings?.Activate());
+                return uri == "touchtoys://native-settings"&&queue.TryEnqueue(() => settings?.Activate());
             });
             settings.Activate();
             return;
@@ -917,7 +934,9 @@ public partial class App : Application
         Localization.Use(store.Value.Language);
         StartupMemorySample("localization");
         MarkStartup("localization");
-        if(detachedResident&&manualWake&&!detachedSettings)TabletRuntime.BeginManualWake();
+        if(detachedResident&&hostArgs.Contains("--url-wake",StringComparer.Ordinal)){
+            TabletRuntime.BeginDemand();demandDeadline=Environment.TickCount64+45000;
+        }else if(detachedResident&&manualWake&&!detachedSettings)TabletRuntime.BeginManualWake();
         TabletRuntime.Refresh(!ordinaryBootHost&&!smokeTest&&store.Value.RunOnlyInTabletMode);
         if(detachedResident&&store.Value.RunOnlyInTabletMode&&TabletRuntime.Paused&&!detachedSettings)
             Diagnostics.State("OriginalHost.DetachedActivation","Posture changed after Core committed; starting paused and returning to Core.");
@@ -1025,16 +1044,9 @@ public partial class App : Application
         if(!ContinueStartup())return;
         StartupMemorySample("gamepad sync");
         MarkStartup("gamepad and touchpad sync");
-        touchGestures=new GlobalTouchGestures(store);
-        StartupMemorySample("global gestures");
+        edgeGesture.AttachPassiveGlobalTouch((action,origin)=>_=Execute(action,origin,true));
+        StartupMemorySample("passive global gestures");
         MarkStartup("global gestures");
-        touchGestures.Trigger+=(action,origin)=>_=Execute(action,origin,true);
-        edgeGesture.AttachPassiveGlobalTouch(()=>touchGestures?.ReleasedForPassive==true,(action,origin)=>_=Execute(action,origin,true));
-        touchGestures.AvailabilityChanged+=active=>edgeGesture.SetGlobalTop(active);
-        touchGestures.PanelGesture+=swipe=>{if(!DesktopVisibility.Locked)HandleControlGesture(swipe);};
-        touchGestures.BottomSwipe+=HandleBottomSwipe;
-        touchGestures.TopGesture+=HandleEdgeSwipe;
-        touchGestures.CompatibilityTopPhysicalPoint+=edgeGesture.HandleCompatibilityRelayTopPoint;
         captionGuard.PointerInput += edgeGesture.ForwardTopRight;
         TabletRuntime.Changed+=ApplyTabletMode;
         if(TabletRuntime.Paused)ApplyTabletMode();
@@ -1052,19 +1064,22 @@ public partial class App : Application
         }
 #endif
 
-        bool explicitlyOpenSettings=Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--settings");
-        // An interactive app opening presents Settings; logon and action URLs stay unchanged.
-        explicitlyOpenSettings|=openWhenNotReady&&startupUri==null;
+        bool explicitlyOpenSettings=Core.OriginalHostArguments.InitialSettingsRequested(startupActivation,
+            Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--settings"),detachedSettings);
         if(explicitlyOpenSettings)ShowSettings();
         MarkStartup("initial settings request");
-        if(!smokeTest){AppUrlBridge.RegisterScheme();AppUrlBridge.Start(uri=>DispatchHostAsync(()=>HandleAppUri(uri)));if(startupUri!=null)_=HandleAppUri(startupUri);}
+        if(!smokeTest){AppUrlBridge.RegisterScheme();AppUrlBridge.Start(uri=>DispatchHostAsync(()=>HandleAppUri(uri)));if(startupUri!=null)DispatchHostAsync(()=>HandleAppUri(startupUri));}
+        if(TabletRuntime.OnDemand)EnsureDemandTimer();
         if(!smokeTest)installerExitSignal=InstallerExitSignal.ForPackagedHost(()=>queue.TryEnqueue(()=>{if(!exiting)Shutdown();}));
         MarkStartup("url bridge");
         if(supervisedHost!=null&&!supervisedHost.SignalReady()){Shutdown();return;}
         MarkStartup("startup complete");
+        if(Core.GestureGeometry.ShowStartupTopHint(!smokeTest,!detachedResident&&supervisedHost==null&&!coreFallbackRoute,explicitlyOpenSettings||startupUri!=null))
+            edgeGesture.ShowStartupTopHint();
         lastLiveTabletPause=TabletRuntime.Paused;
         NotifyModeSwitch(Core.TabletModePolicy.OnDetachedHostReady(!smokeTest&&store.Value.ShowModeSwitchNotifications,
-            detachedResident,TabletRuntime.Paused,hostArgs.Contains(Core.OriginalHostArguments.EnteredTabletModeFlag,StringComparer.Ordinal)));
+            detachedResident,TabletRuntime.Paused,hostArgs.Contains(Core.OriginalHostArguments.EnteredTabletModeFlag,StringComparer.Ordinal),
+            hostArgs.Contains(Core.OriginalHostArguments.ColdCoreStartFlag,StringComparer.Ordinal)));
         if(coreFallbackRoute)SignalCoreFallbackHost("Ordinary Host startup complete; Core can retire.");
         if(detachedResident&&!detachedSettings&&TabletRuntime.Paused)RefreshTabletMode();
         if(startupStages!=null){
@@ -1131,7 +1146,6 @@ public partial class App : Application
         else if(smokeTest&&Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--v088-smoke"))_=V088SmokeTest();
         else if(smokeTest&&Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--v087-smoke"))_=V087SmokeTest();
         else if(smokeTest&&Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--v086-smoke"))_=V086SmokeTest();
-        else if(smokeTest&&Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--relay-integration-test"))_=CheckDesktopRelay();
         else if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--preview-probe"))_=PreviewProbeTest();
         else if (Array.Exists(Environment.GetCommandLineArgs(), x => x == "--edge-smoke")) _ = EdgeSmokeTest();
         else if (Array.Exists(Environment.GetCommandLineArgs(), x => x == "--smoke-test")) _ = SmokeTest();
@@ -1318,18 +1332,6 @@ public partial class App : Application
             else{using var nativeInput=new SystemInputControl(SettingsStore.DirectoryPath);await nativeInput.DiagnoseAsync();nativeInput.WriteReport();}}
         catch(Exception e){Diagnostics.Error(e,"NativeInput.Command");Environment.ExitCode=1;}
         finally{Ui.CloseHostKeeper();Exit();}
-    }
-    private async Task InjectRelayFixture(int index)
-    {
-        try{var args=Environment.GetCommandLineArgs();await TouchSmoke.MultiFingerFixture(int.Parse(args[index+1]),int.Parse(args[index+2]));}
-        catch(Exception e){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"relay-injector-error.txt"),e.ToString());Environment.ExitCode=1;}
-        finally{Exit();}
-    }
-    private async Task CheckDesktopRelay()
-    {
-        try{File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"relay-integration.txt"),await RelayIntegrationTest.Run(store,touchGestures!));}
-        catch(Exception e){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"relay-integration.txt"),e.ToString());}
-        finally{Shutdown();}
     }
     private bool controlGestureOwned;
     private void HandleControlGesture(EdgeSwipe swipe)
@@ -1533,8 +1535,46 @@ public partial class App : Application
     }
     internal bool CapturesUnselectedXboxWheelA(object? context)=>context is FloatingBall wheel&&wheel.CapturesUnselectedXboxWheelA;
     internal bool IsNavigationToggle(GestureAction action)=>action.Kind==ActionKind.BuiltIn&&action.Command is "Wheel" or "ControlCenter";
-    internal async Task HandleAppUri(string raw){if(exiting)return;
-        if (raw == "touchtoys://native-settings") { ShowSettings(); return; }
+    private OverlayTimer? demandTimer;
+    private long demandDeadline;
+    private int demandActions;
+    private void EnsureDemandTimer(){
+        if(demandTimer!=null)return;
+        demandTimer=new OverlayTimer(queue){Interval=TimeSpan.FromMilliseconds(300),IsRepeating=true};
+        demandTimer.Tick+=(_,_)=>{
+            if(exiting||!TabletRuntime.OnDemand){demandTimer?.Dispose();demandTimer=null;return;}
+            if(demandActions!=0)return;
+            bool anyOpen=TabletRuntime.AnyDemandOverlay||settings!=null||ball?.IsWheelOpen==true||center?.IsOpen==true||
+                overview?.IsOpen==true||switcher?.IsOpen==true||dial?.IsVisible==true;
+            if(Core.TabletModePolicy.EndUrlDemand(TabletRuntime.WantsCore(store.Value.RunOnlyInTabletMode),
+                !DesktopVisibility.Locked&&InputDesktopState.CanInteract(),demandActions!=0,Environment.TickCount64<demandDeadline,anyOpen)){
+                demandTimer?.Dispose();demandTimer=null;TabletRuntime.EndDemand();
+                RefreshTabletMode();SyncGamepad();ark?.RefreshDemandMode();
+                if(ordinaryBootHost&&TabletRuntime.WantsCore(store.Value.RunOnlyInTabletMode))OnSettingsClosedForTabletMode();
+            }
+        };
+        demandTimer.Start();
+    }
+    private readonly System.Threading.SemaphoreSlim urlActions=new(1,1);
+    internal async Task HandleAppUri(string raw){
+        await urlActions.WaitAsync();
+        try{await HandleAppUriSerial(raw);}finally{urlActions.Release();}
+    }
+    private async Task HandleAppUriSerial(string raw){if(exiting||!BuiltinCommands.CanTransport(raw))return;
+        if(DesktopVisibility.Locked||!InputDesktopState.CanInteract())return;
+        if(BuiltinCommands.TryGetWakeCommand(raw,out var demandCommand)&&
+            (TabletRuntime.OnDemand||TabletRuntime.Paused)){
+            if(residentHandoffPreparing||residentExitPending)return;
+            if(!TabletRuntime.OnDemand){TabletRuntime.BeginDemand();RefreshTabletMode();ark?.RefreshDemandMode();}
+            demandDeadline=Environment.TickCount64+1500;
+            EnsureDemandTimer();demandActions++;
+            try{
+                if(TabletRuntime.ToggleDemandOverlay(demandCommand)){SyncGamepad();ball.SetVisible(TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled));ark?.RefreshDemandMode();}
+                else await Execute(new GestureAction{Kind=ActionKind.BuiltIn,Command=demandCommand},external:true);
+            }finally{demandActions--;demandDeadline=Environment.TickCount64+1000;}
+            return;
+        }
+        if (raw == "touchtoys://native-settings") { ShowSettings(); return; } if(TabletRuntime.OnDemand)return;
         if(!Uri.TryCreate(raw,UriKind.Absolute,out var uri)||!string.Equals(uri.Scheme,AppUrlBridge.Scheme,StringComparison.OrdinalIgnoreCase)){Report("URL 协议无效。");return;}
         string command=Uri.UnescapeDataString(uri.AbsolutePath.Trim('/'));
         if(string.Equals(uri.Host,"builtin",StringComparison.OrdinalIgnoreCase)||string.Equals(uri.Host,"command",StringComparison.OrdinalIgnoreCase)){
@@ -1596,10 +1636,10 @@ public partial class App : Application
                         case "NotificationCenter": if(external)await KeyboardInput.ShortcutAsync(new[]{0x5B, 0x4E});else SystemControl.SendKeys(new[] { 0x5B, 0x4E }); break;
                         case "ArkOn": ApplicationBindings.ArkOptions(store.Value).ArkEnabled=true;store.Save();break;
                         case "ArkOff": ApplicationBindings.ArkOptions(store.Value).ArkEnabled=false;store.Save();break;
-                        case "ArkToggle": ApplicationBindings.ArkOptions(store.Value).ArkEnabled=!ApplicationBindings.ArkOptions(store.Value).ArkEnabled;store.Save();break;
+                        case "ArkToggle": if(TabletRuntime.ToggleDemandOverlay("ArkToggle"))ark?.RefreshDemandMode();else{ApplicationBindings.ArkOptions(store.Value).ArkEnabled=!ApplicationBindings.ArkOptions(store.Value).ArkEnabled;store.Save();}break;
                         case "ArkMenu": if(!ApplicationBindings.ArkOptions(store.Value).ArkEnabled){ApplicationBindings.ArkOptions(store.Value).ArkEnabled=true;store.Save();}ark?.ToggleMenu();break;
                         case "ArkMove": ark?.EnterMove();break;
-                        case "BallToggle": store.Value.BallEnabled=!store.Value.BallEnabled;store.Save();break;
+                        case "BallToggle": if(TabletRuntime.ToggleDemandOverlay("BallToggle"))ball.SetVisible(TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled));else{store.Value.BallEnabled=!store.Value.BallEnabled;store.Save();}break;
                         case "VirtualDial": ShowDial(triggerOrigin); break;
                         case "Gamepad": ToggleGamepad();break;
                         case "AppSettings": OpenSettings(); break;
@@ -1762,7 +1802,7 @@ public partial class App : Application
             ball.SetVisible(false);dial?.SetSuppressed(true);ark?.SetSuppressed(true);
             KeyboardInput.ReleaseAll();ReleaseIdlePanels();
         }else if(!DesktopVisibility.Locked&&center?.IsOpen!=true&&switcher?.IsOpen!=true&&overview?.IsOpen!=true)
-            ball.SetVisible(store.Value.BallEnabled);
+            ball.SetVisible(TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled));
         SyncGamepad();SyncSystemStatusBadge();
         if(lastLiveTabletPause is bool before){
             bool paused=TabletRuntime.Paused;
@@ -1779,14 +1819,29 @@ public partial class App : Application
             Core.ModeSwitchNotice.TouchPaused=>"笔记本形态：触控功能已暂停",
             _=>"触控功能已恢复"
         };
-        tray.Notify(Localization.T(title));
-        Diagnostics.Event("Mode.Notification",notice.ToString());
+        // Use Windows notifications rather than drawing an in-app status hint.
+        // The actual installed AppUserModelId stays valid across local signing.
+        if(!InputDesktopState.CanInteract())return;
+        try {
+            var notifier=Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(
+                Windows.ApplicationModel.AppInfo.Current.AppUserModelId);
+            if(notifier.Setting!=Windows.UI.Notifications.NotificationSetting.Enabled)return;
+            var xml=new Windows.Data.Xml.Dom.XmlDocument();
+            xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text/></binding></visual></toast>");
+            var text=xml.GetElementsByTagName("text").Item(0);
+            text.AppendChild(xml.CreateTextNode(Localization.T(title)));
+            var toast=new Windows.UI.Notifications.ToastNotification(xml){
+                Tag="mode-switch", Group="TouchToys", ExpirationTime=DateTimeOffset.Now.AddMinutes(1)
+            };
+            notifier.Show(toast);
+            Diagnostics.Event("Mode.Notification",notice.ToString());
+        }catch(Exception error){Diagnostics.Error(error,"Mode.Notification");}
     }
     private void SyncDesktopOverlays(){
         if(exiting||ball==null)return;
         // HWND restoration alone is insufficient: the dot may have been
         // logically hidden by a panel or settings change while locked.
-        bool wanted=!DesktopVisibility.Locked&&!TabletRuntime.Paused&&store.Value.BallEnabled&&
+        bool wanted=!DesktopVisibility.Locked&&!TabletRuntime.Paused&&TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled)&&
             center?.IsOpen!=true&&switcher?.IsOpen!=true&&overview?.IsOpen!=true;
         ball.ReconcileDesktopVisibility(wanted);
         SyncArkVisibility();
@@ -1806,7 +1861,7 @@ public partial class App : Application
             settings.Closed+=(_,_)=>{if(!exiting&&gamepad?.Editing==true){gamepad.SetEditing(false);store.Save();}WindowCatalog.SettingsHandle=0;settings=null;settingsActive=false;SyncArkVisibility();if(isSmokeTest&&!reopeningSettings)Shutdown();else {Diagnostics.LogResources("SettingsClosed");if(!reopeningSettings)OnSettingsClosedForTabletMode();}};
         }
         // Entering real settings restores the configured tablet policy even after an explicit manual full wake.
-        if(residentHandoffAllowed){TabletRuntime.EndManualWake();RefreshTabletMode();}
+        if(residentHandoffAllowed&&!TabletRuntime.OnDemand){TabletRuntime.EndManualWake();RefreshTabletMode();}
         Ui.PresentTemporarilyTopmost(settings);
     }
     internal void OpenSettings()=>ShowSettings();
@@ -1823,12 +1878,12 @@ public partial class App : Application
     private MouseJoystickWindow? mouseJoystick,rightMouseJoystick;
     private void SyncVirtualTouchpadSettings(){if(store.ChangesInclude(SettingsChangeScope.Touchpad))SyncVirtualTouchpad();}
     private void SyncVirtualTouchpad(){if(exiting)return;if(TabletRuntime.Paused){virtualTouchpad?.Dispose();virtualTouchpad=null;return;}bool visible=!DesktopVisibility.Locked&&center?.IsOpen!=true&&overview?.IsOpen!=true&&switcher?.IsOpen!=true;
-        if(!store.Value.VirtualTouchpad.Enabled){virtualTouchpad?.Dispose();virtualTouchpad=null;}
-        if(store.Value.VirtualTouchpad.Enabled&&virtualTouchpad==null){virtualTouchpad=new VirtualTouchpad(store);virtualTouchpad.Trigger+=action=>_=Execute(action);}virtualTouchpad?.SetVisible(store.Value.VirtualTouchpad.Enabled&&visible);
+        bool padEnabled=TabletRuntime.FeatureEnabled("Touchpad",store.Value.VirtualTouchpad.Enabled);if(!padEnabled){virtualTouchpad?.Dispose();virtualTouchpad=null;}
+        if(padEnabled&&virtualTouchpad==null){virtualTouchpad=new VirtualTouchpad(store);virtualTouchpad.Trigger+=action=>_=Execute(action);}virtualTouchpad?.SetVisible(padEnabled&&visible);
         // Retain saved mouse-joystick settings while the feature is temporarily hidden.
         mouseJoystick?.Dispose();mouseJoystick=null;rightMouseJoystick?.Dispose();rightMouseJoystick=null;
     }
-    internal void ToggleTouchpad(){if(DesktopVisibility.Locked)return;store.Value.VirtualTouchpad.Enabled=!store.Value.VirtualTouchpad.Enabled;store.Save();}
+    internal void ToggleTouchpad(){if(DesktopVisibility.Locked)return;if(TabletRuntime.ToggleDemandOverlay("Touchpad")){SyncVirtualTouchpad();return;}store.Value.VirtualTouchpad.Enabled=!store.Value.VirtualTouchpad.Enabled;store.Save();}
     internal void ShowScanner()
     {
         if(exiting)return;
@@ -1838,7 +1893,7 @@ public partial class App : Application
     internal bool DialVisible=>dial?.IsOpen==true;
     internal void ShowDial(Win32.POINT? origin=null){if(exiting||TabletRuntime.Paused)return;var wheel=EnsureDial();if(origin.HasValue&&!wheel.IsVisible)wheel.PositionAt(origin.Value);wheel.Toggle();}
     private VirtualGamepad? gamepad;
-    internal void ToggleGamepad(bool fromCenter=false){store.Value.Gamepad.Enabled=!store.Value.Gamepad.Enabled;store.Save();FunctionState("摇杆和按钮",store.Value.Gamepad.Enabled,fromCenter?"\uECE9":"");}
+    internal void ToggleGamepad(bool fromCenter=false){if(TabletRuntime.ToggleDemandOverlay("Gamepad")){SyncGamepad();return;}store.Value.Gamepad.Enabled=!store.Value.Gamepad.Enabled;store.Save();FunctionState("摇杆和按钮",store.Value.Gamepad.Enabled,fromCenter?"\uECE9":"");}
     internal void FunctionState(string name,bool enabled,string icon){if(isSmokeTest||exiting||DesktopVisibility.Locked||TabletRuntime.Paused)return;statusHint??=new CenterHint();string label=Localization.T(enabled?"{0}已开启":"{0}已关闭",Localization.T(name));statusHint.Show(new GestureAction{Label=label,Icon=icon},ball.Center,1.5);}
     private void SyncGamepadSettings(){
         if(exiting||!store.ChangesInclude(SettingsChangeScope.Gamepad))return;
@@ -1847,7 +1902,7 @@ public partial class App : Application
         gamepad?.SetSuppressed(TabletRuntime.Paused||DesktopVisibility.Locked||center?.IsOpen==true||switcher?.IsOpen==true||overview?.IsOpen==true);
     }
     private void SyncGamepadCore(){
-        if(TabletRuntime.Paused||!store.Value.Gamepad.Enabled){gamepad?.Dispose();gamepad=null;}
+        if(TabletRuntime.Paused||!TabletRuntime.FeatureEnabled("Gamepad",store.Value.Gamepad.Enabled)){gamepad?.Dispose();gamepad=null;}
         else{gamepad??=CreateGamepad();gamepad.Sync();}
     }
     private void SyncGamepad(){if(exiting)return;SyncGamepadCore();SyncArkVisibility();}
@@ -1887,7 +1942,7 @@ public partial class App : Application
         trayWindow = new Window { Title = "TouchToys" }; trayWindow.SystemBackdrop = new PanelBackdrop();
         var stack = new StackPanel { Spacing = 8, Padding = new Thickness(14) };
         var startup = new ToggleSwitch { OnContent=TouchAssistant.Services.Localization.T("开"),OffContent=TouchAssistant.Services.Localization.T("关"),Header = Localization.T("开机自启动"), IsOn = StartupRegistration.Enabled };
-        startup.Toggled += (_, _) => { try { StartupRegistration.Enabled = startup.IsOn; } catch (Exception e) { Report(e.Message); startup.IsOn = StartupRegistration.Enabled; } };
+        _ = new StartupToggleBinding(startup,()=>StartupRegistration.Enabled,StartupRegistration.SetEnabledAsync,()=>!exiting&&!Ui.HostExitStarted,Report);
         stack.Children.Add(startup); stack.Children.Add(Ui.Button("退出", RequestApplicationExit)); trayWindow.Content = stack; Ui.ConfigureOverlay(trayWindow);
         trayWindow.Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated) trayWindow?.AppWindow.Hide(); };
         Win32.GetCursorPos(out var p); var area = Win32.Monitor(p).rcWork; double dpi = Win32.Scale(p); int w = (int)(270 * dpi), h = (int)(190 * dpi);
@@ -1923,7 +1978,7 @@ public partial class App : Application
     private async Task OverviewCoexistenceTest()
     {
         try{
-            ApplicationBindings.ArkOptions(store.Value).ArkEnabled=true;store.Save();await Task.Delay(150);store.Value.MultiTouch.EdgeEnabled=true;edgeGesture!.SetGlobalTop(true);edgeGesture.ShowBottomIndicator();ball.SetVisible(true);EnsureDial().Toggle();await Task.Delay(350);
+            ApplicationBindings.ArkOptions(store.Value).ArkEnabled=true;store.Save();await Task.Delay(150);store.Value.MultiTouch.EdgeEnabled=true;edgeGesture!.ShowBottomIndicator();ball.SetVisible(true);EnsureDial().Toggle();await Task.Delay(350);
             if(!ball.IsPresented||!ark!.IsPresented||!dial!.IsPresented||!edgeGesture.IsIndicatorPresented)throw new InvalidOperationException("互斥检查初始窗口没有全部出现");
             await Execute(GestureAction.BuiltIn("Overview"));await Task.Delay(400);
             if(overview?.IsOpen!=true||ball.IsPresented||ark.IsPresented||dial.IsPresented||edgeGesture.IsIndicatorPresented)throw new InvalidOperationException("后台卡片未收起全部浮层");
@@ -3042,7 +3097,7 @@ public partial class App : Application
             object Memory(){using var p=System.Diagnostics.Process.GetCurrentProcess();p.Refresh();return new{WorkingSetMiB=Math.Round(p.WorkingSet64/1048576d,1),PrivateMiB=Math.Round(p.PrivateMemorySize64/1048576d,1),ManagedMiB=Math.Round(GC.GetTotalMemory(false)/1048576d,1)};}
             ball.SetVisible(false);ark?.SetSuppressed(true);await Task.Delay(1500);var idle=Memory();
             store.Value.MultiTouch.EdgeEnabled=true;store.Value.EdgeGestures[2]=GestureAction.BuiltIn("Overview");
-            edgeGesture!.SetGlobalTop(true);await edgeGesture.CheckBottomIndicatorAsync();
+            await edgeGesture!.CheckBottomIndicatorAsync();
             if(edgeGesture.IsRefreshActive)throw new InvalidOperationException("隐藏后仍读取屏幕。");
             edgeGesture.ShowBottomIndicator();edgeGesture.SuppressIndicator(true);if(edgeGesture.IsRefreshActive)throw new InvalidOperationException("抑制指示器后仍读取屏幕。");
             var screen=Win32.Monitor(ball.Center).rcMonitor;var origin=new Win32.POINT((screen.Left+screen.Right)/2,screen.Bottom-1);
@@ -3181,7 +3236,7 @@ public partial class App : Application
     private async Task V0811SmokeTest()
     {
         try{
-            ball.SetVisible(false);ark?.SetSuppressed(true);GlobalTouchGestures.CheckRelay();long allocated=GlobalTouchGestures.CheckRelayAllocation();
+            ball.SetVisible(false);ark?.SetSuppressed(true);
             ShowSettings();await Task.Delay(600);settings!.ShowPageForCapture(5);await Task.Delay(250);CaptureUi(settings,"native-input-v0811");
             if(!settings.ExtendsContentIntoTitleBar)throw new InvalidOperationException("设置标题栏未统一。");
             await InputControl.DiagnoseAsync();string report=InputControl.WriteReport();
@@ -3194,7 +3249,7 @@ public partial class App : Application
             center??=MakeCenter();center.ShowPanel(ball.Center);await Task.Delay(400);CaptureUi(center,"center-global-gestures-v0811");center.HidePanel();
             string zip=Path.Combine(AppContext.BaseDirectory,"v0811-diagnostics.zip");Diagnostics.Export(zip,store.Value,DiagnosticStatus,"isolated validation");using(var archive=System.IO.Compression.ZipFile.OpenRead(zip)){if(archive.GetEntry("native-input.json")==null)throw new InvalidOperationException("诊断包缺少原生输入报告。");}
             File.Copy(report,Path.Combine(AppContext.BaseDirectory,"v0811-native-input.json"),true);
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v0811-ui-test.json"),System.Text.Json.JsonSerializer.Serialize(new{Result="PASS",RelayMappingAllocatedBytes=allocated,Frames=10000,NativeWindowRollback="PASS (owned fixture)",NativeKeyboardVisualAndTouch="NOT_TESTED",ARM64TouchAndGames="NOT_TESTED",Timestamp=DateTimeOffset.Now}));
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v0811-ui-test.json"),System.Text.Json.JsonSerializer.Serialize(new{Result="PASS",GlobalTouchCompatibility="Recognize-only; hardware input not tested",NativeWindowRollback="PASS (owned fixture)",NativeKeyboardVisualAndTouch="NOT_TESTED",ARM64TouchAndGames="NOT_TESTED",Timestamp=DateTimeOffset.Now}));
         }catch(Exception e){Log(e);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v0811-ui-test.json"),e.ToString());Environment.ExitCode=1;}finally{Shutdown();}
     }
     private async Task V0810FinalCheck()
@@ -3245,12 +3300,11 @@ public partial class App : Application
             center.HidePanel();await Task.Delay(350);if(!remainingOnly)await EnsureDial().CheckAsync();
             using(var hint=new CenterHint()){hint.Show(new GestureAction{Label="工具一"},ball.Center,2,rectangle:true);await Task.Delay(200);hint.Show(new GestureAction{Label="工具二"},ball.Center,2,rectangle:true);await Task.Delay(200);}
             store.Value.MultiTouch.EdgeEnabled=true;store.Value.EdgeGestures[2]=GestureAction.BuiltIn("Overview");
-            edgeGesture!.SetGlobalTop(true);await edgeGesture.CheckBottomIndicatorAsync();edgeGesture.SetGlobalTop(false);
+            await edgeGesture!.CheckBottomIndicatorAsync();
             var area=Win32.Monitor(ball.Center).rcMonitor;var origin=new Win32.POINT(area.Left+area.Width/2,area.Bottom-1);
             HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Begin,origin,0,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Update,origin,80,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.End,origin,80,0));await Task.Delay(400);if(overview?.IsOpen==true)throw new InvalidOperationException("低模糊度松手未关闭。");
             HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Begin,origin,0,0));HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.Update,origin,110,0));await Task.Delay(150);CaptureUi(overview!,"overview-progress-v087");HandleBottomSwipe(new(EdgeKind.Bottom,EdgePhase.End,origin,110,0));await Task.Delay(400);if(overview?.IsOpen!=true)throw new InvalidOperationException("短行程没有保留列表。");overview.Hide();await Task.Delay(350);
-            GlobalTouchGestures.CheckRelay();
-            SmokeReportMetadata.Write(AppContext.BaseDirectory,"v087-targeted-test.json",AppVersion.Current,new{Result="PASS",RetainedChecks=launcherOnly?"Earlier pass: two-finger paths; launcher order; media fixture; Dial selection":"",Checks="Multi-select picker/search retention; 3-second indicator; scrolling hint; bottom short-distance blur commit; simulated relay",Camera="Hardware not exercised",SignedRelay="ARM64 device retest required",Timestamp=DateTimeOffset.Now});
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,"v087-targeted-test.json",AppVersion.Current,new{Result="PASS",RetainedChecks=launcherOnly?"Earlier pass: two-finger paths; launcher order; media fixture; Dial selection":"",Checks="Multi-select picker/search retention; 3-second indicator; scrolling hint; bottom short-distance blur commit; recognize-only route retained",Camera="Hardware not exercised",PhysicalGlobalTouch="ARM64 device retest required",Timestamp=DateTimeOffset.Now});
         }catch(Exception error){Log(error);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"v087-targeted-test.json"),error.ToString());Environment.ExitCode=1;}finally{Shutdown();}
     }
     private async Task V086SmokeTest()
@@ -3275,7 +3329,7 @@ public partial class App : Application
             await TaskGroupProbe.CheckAsync();
             await ball.CheckGestureTransitionsAsync();
             await ark!.CheckAsync();
-            GlobalTouchGestures.CheckRelay();center??=MakeCenter();await center.CheckRevealAsync(ball.Center);await CheckGestureSummonAsync();await touchGestures!.CheckAccessGuardAsync();await EnsureDial().CheckAsync();
+            center??=MakeCenter();await center.CheckRevealAsync(ball.Center);await CheckGestureSummonAsync();await EnsureDial().CheckAsync();
             var sourceArea=Win32.Monitor(ball.Center).rcWork;var dialSource=new Win32.POINT(sourceArea.Right-90,(sourceArea.Top+sourceArea.Bottom)/2);
             await Execute(GestureAction.BuiltIn("Stage"),dialSource);await Task.Delay(350);
             if(switcher?.EntryEdge!=EdgeKind.Right)throw new InvalidOperationException("台前调度没有跟随 Dial 来源。");switcher.Hide();await Task.Delay(350);
@@ -3337,7 +3391,7 @@ public partial class App : Application
             if(overview.IsOpen)throw new InvalidOperationException("边缘开关关闭后仍然触发。");
             if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--touch-smoke"))await CheckTouchInput();else if(Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--panel-touch-smoke"))await CheckTouchInput(false);
             var process = System.Diagnostics.Process.GetCurrentProcess();
-            SmokeReportMetadata.Write(AppContext.BaseDirectory,"smoke-test.json",AppVersion.Current,new { Result = "PASS", PanelTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--panel-touch-smoke"||a=="--touch-smoke")?"PASS":"NOT RUN", EdgeTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--touch-smoke")?"PASS":"NOT RUN", MinimizedPreviewProbe=minimizedPreviewProbe, TaskGroupRestore="PASS (owned windows; minimized, moved and closed member)", GlobalTouchRelay = "PASS (simulated frames, failure rollback, cancellation, UIAccess guard); signed desktop redirection NOT RUN", SettingsNavigation = "PASS (7 sidebar pages, subtabs, add app tab)", Ark = "PASS (stable windows, hold pin, suppression, deletion, fixed coordinates)", BottomEdgeStages = "PASS (48 DIP taskbar routing, 160 DIP cards, cancellation, switch off; actual Shell reveal not exercised)", ShakeToClose="PASS (ball, ark, dial)", DiagnosticExport="PASS (actual button, application summary and logs ZIP)", MediaArtwork="PASS (stream decode, displayed fixture); real media provider NOT RUN", Dial = "PASS (outer-ring double-tap enter/confirm, selection drag, hold/center menu, angular selection, two-finger drag, source position, virtualized editor)", Ball = new { ball.Center.X, ball.Center.Y }, WiredDeleteButtons = wiredDeleteButtons, LoadedIcons = loadedIcons, InstalledApps = installed.Count, ResolvedInstalledAppTargets=installed.FindAll(x=>x.MatchTarget.Length>0).Count, ContinuousScrolling = "PASS", LauncherHighlight = "PASS (exclusive, cleared)", CircleGestures = "PASS (hold, drag, icon rendering)", EdgeGestureRouting = "PASS (top, bottom, cancellation)", Architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), ThemeChanges = "PASS (8 transitions)", Backdrop = center?.BackdropDiagnostics, RotationLockSupported = ShellPreferences.Rotation.Supported, FlightModeReadable = system.FlightMode.HasValue, ColdWorkingSetMB = coldWorkingSet, ColdPrivateMB = coldPrivate, WorkingSetMB = process.WorkingSet64 / 1048576, PrivateMB = process.PrivateMemorySize64 / 1048576, Handles = process.HandleCount, Timestamp = DateTime.Now });
+            SmokeReportMetadata.Write(AppContext.BaseDirectory,"smoke-test.json",AppVersion.Current,new { Result = "PASS", PanelTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--panel-touch-smoke"||a=="--touch-smoke")?"PASS":"NOT RUN", EdgeTouchInput=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--touch-smoke")?"PASS":"NOT RUN", MinimizedPreviewProbe=minimizedPreviewProbe, TaskGroupRestore="PASS (owned windows; minimized, moved and closed member)", GlobalTouchCompatibility = "Recognize-only Raw Input; physical gestures NOT RUN", SettingsNavigation = "PASS (7 sidebar pages, subtabs, add app tab)", Ark = "PASS (stable windows, hold pin, suppression, deletion, fixed coordinates)", BottomEdgeStages = "PASS (48 DIP taskbar routing, 160 DIP cards, cancellation, switch off; actual Shell reveal not exercised)", ShakeToClose="PASS (ball, ark, dial)", DiagnosticExport="PASS (actual button, application summary and logs ZIP)", MediaArtwork="PASS (stream decode, displayed fixture); real media provider NOT RUN", Dial = "PASS (outer-ring double-tap enter/confirm, selection drag, hold/center menu, angular selection, two-finger drag, source position, virtualized editor)", Ball = new { ball.Center.X, ball.Center.Y }, WiredDeleteButtons = wiredDeleteButtons, LoadedIcons = loadedIcons, InstalledApps = installed.Count, ResolvedInstalledAppTargets=installed.FindAll(x=>x.MatchTarget.Length>0).Count, ContinuousScrolling = "PASS", LauncherHighlight = "PASS (exclusive, cleared)", CircleGestures = "PASS (hold, drag, icon rendering)", EdgeGestureRouting = "PASS (top, bottom, cancellation)", Architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), ThemeChanges = "PASS (8 transitions)", Backdrop = center?.BackdropDiagnostics, RotationLockSupported = ShellPreferences.Rotation.Supported, FlightModeReadable = system.FlightMode.HasValue, ColdWorkingSetMB = coldWorkingSet, ColdPrivateMB = coldPrivate, WorkingSetMB = process.WorkingSet64 / 1048576, PrivateMB = process.PrivateMemorySize64 / 1048576, Handles = process.HandleCount, Timestamp = DateTime.Now });
         }
         catch (Exception e) { Log(e); File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "smoke-test.json"), e.ToString()); }
         Shutdown();
@@ -3346,7 +3400,7 @@ public partial class App : Application
     {
         if(exiting)return;exiting=true;
         Task actionDrain=actionWork.Close();bool actionsClean=false;
-        var evidence=new Core.HostExitEvidence("Admissions","HostActions","ModalUi","QrCamera","InstalledApps","LauncherIcons","Relay","PhysicalKeys","PhysicalDevices","InputQueue","InputLanguage","InputDesktopHandles","PadCursor","MouseCapture","SideMouse","TabletButtons","Desktop","Foreground","MousePassthrough","OutsideMonitors","OverlayOrder","EdgeAppearance","NativeInput","System","Preview","Snapshot","Atrium","UrlBridge","Disposal","OwnedWindows","GraphicsRelease","Backdrops","SettingsWrites","Settings","Instance","LifecycleWaits","EdgeInputOwner","TaskbarRestore","SideEdgeRestore","RemainingExternalProof");
+        var evidence=Core.HostExitEvidence.ForCompatibilityHost();
         bool disposalClean=true;
         void Retire(string name,Action action){try{action();}catch(Exception error){disposalClean=false;Diagnostics.Error(error,"OriginalHost.Dispose."+name);}}
         void Check(string name,Func<bool> action){bool clean=false;try{clean=action();}catch(Exception error){Diagnostics.Error(error,"OriginalHost.Exit."+name);}evidence.Record(name,clean);Diagnostics.State("OriginalHost.Exit."+name,clean?"Confirmed":"Unconfirmed");}
@@ -3366,8 +3420,7 @@ public partial class App : Application
 #endif
 
             TabletRuntime.Changed-=ApplyTabletMode;store.Changed-=RefreshTabletMode;DesktopVisibility.Changed-=SyncDesktopOverlays;});
-        Retire("PanelTimer",()=>{panelCleanup?.Dispose();panelCleanup=null;});
-        Check("Relay",()=>touchGestures?.StopForHostExit()??true);
+        Retire("PanelTimer",()=>{panelCleanup?.Dispose();panelCleanup=null;demandTimer?.Dispose();demandTimer=null;TabletRuntime.EndDemand();});
         Check("PhysicalKeys",()=>physicalKeys?.StopForHostExit()??true);physicalKeys=null;
         Retire("DeviceAdmission",()=>physicalDevices?.Dispose());
         Retire("StatusBadge",()=>statusBadge?.Dispose());statusBadge=null;

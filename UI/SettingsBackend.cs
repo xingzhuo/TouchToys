@@ -8,7 +8,6 @@ namespace TouchAssistant.UI;
 // unavailable capabilities with explicit authorized requests.
 internal interface ISettingsBackend {
     bool RuntimeAvailable {get;}
-    bool InputAccess {get;}
     bool DialAvailable {get;}
     bool PhysicalRecordingAvailable {get;}
     void RefreshRuntime();
@@ -40,7 +39,6 @@ internal sealed class StartupSettingsBackend(Action reopen,Action<string> report
     internal Action Retry=>retry;
     internal bool ReadOnly=>readOnly;
     public bool RuntimeAvailable=>false;
-    public bool InputAccess=>false;
     public bool DialAvailable=>false;
     public bool PhysicalRecordingAvailable=>false;
     public bool DialVisible=>false;
@@ -71,7 +69,6 @@ internal sealed class StartupSettingsBackend(Action reopen,Action<string> report
 internal sealed class LegacySettingsBackend : ISettingsBackend {
     private App Owner=>App.CurrentApp;
     public bool RuntimeAvailable=>true;
-    public bool InputAccess=>GlobalTouchGestures.HasAccess();
     public bool DialAvailable=>true;
     public bool PhysicalRecordingAvailable=>true;
     public void RefreshRuntime(){}
@@ -103,7 +100,6 @@ internal sealed class LegacySettingsBackend : ISettingsBackend {
 internal sealed class IsolatedSettingsBackend(Action<bool,string?> reopen,Action<string> report,NativeOwnerLifetime owner) : ISettingsBackend {
     public bool RuntimeAvailable=>false;
     // The UI host's token is not the native input engine's authorization.
-    public bool InputAccess=>false;
     private readonly NativeSettingsClient native=new(".ManualNativeTest",owner:owner);
     private byte dialState;
     public bool DialAvailable=>(dialState&1)!=0;

@@ -26,10 +26,33 @@ internal static class PanelDrag
         if(surface.XamlRoot is {} root){var handle=Microsoft.UI.Win32Interop.GetWindowFromWindowId(root.ContentIslandEnvironment.AppWindowId);if(Win32.GetWindowRect(handle,out var rect))return new(rect.Left+point.X*root.RasterizationScale,rect.Top+point.Y*root.RasterizationScale);}
         return point;
     }
+    // GridViewItem and ListViewItem both derive from SelectorItem. Treat a launcher as an
+    // interactive target, not blank panel chrome: otherwise the root captures its initial
+    // press and cancels the GridView's native ItemClick/tap recognizer before release.
     private static bool Blank(DependencyObject? node,FrameworkElement surface)
     {
-        while(node!=null&&!ReferenceEquals(node,surface)){if(node is ButtonBase or Slider or TextBox or NumberBox or ComboBox or ScrollBar or ListViewItem)return false;if(node is FrameworkElement f&&f.Tag is RunningWindow)return false;node=VisualTreeHelper.GetParent(node);}return true;
+        while(node!=null&&!ReferenceEquals(node,surface)){if(node is ButtonBase or Slider or TextBox or NumberBox or ComboBox or ScrollBar or SelectorItem)return false;if(node is FrameworkElement f&&f.Tag is RunningWindow)return false;node=VisualTreeHelper.GetParent(node);}return true;
     }
+#if DEBUG
+    // Actual WinUI class hierarchy, no input injection, no launcher execution.
+    internal static void CheckLauncherCapturePolicy()
+    {
+        var surface = new Grid();
+        var tile = new GridViewItem();
+        var list = new ListViewItem();
+        // Reproduce the released predicate: GridViewItem is a sibling, not a ListViewItem.
+        DependencyObject releasedTarget = tile;
+        if(releasedTarget is ListViewItem || releasedTarget is not SelectorItem)
+            throw new InvalidOperationException("Unexpected WinUI selector hierarchy.");
+        if(Blank(tile,surface)||Blank(list,surface)||Blank(new Button(),surface)||Blank(new Slider(),surface)||
+           Blank(new TextBox(),surface)||Blank(new ComboBox(),surface)||Blank(new ScrollBar(),surface))
+            throw new InvalidOperationException("Interactive control would lose initial press to panel capture.");
+        var blank = new Grid();
+        surface.Children.Add(blank);
+        if(!Blank(blank,surface)||!Blank(surface,surface))
+            throw new InvalidOperationException("Blank panel can no longer initiate drag.");
+    }
+#endif
     public static void Track(FrameworkElement surface, Func<DependencyObject?, bool> enabled, Action<DependencyObject?> begin, Action<double,double> update, Action<double,double,bool> finish, Action? tap = null, Func<DependencyObject?,double,double,bool>? recognize = null)
     {
         bool tracking=false, dragging=false, acquiring=false; uint pointer=0; Point origin=default; double scale=1, dx=0,dy=0; DependencyObject? target=null;bool earlyCapture=false;ulong lastTimestamp=0;

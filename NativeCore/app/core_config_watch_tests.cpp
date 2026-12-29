@@ -35,6 +35,13 @@ struct Sandbox{
 };
 void CheckModeSwitchNotifications(){
     using S=CoreTabletSetting;
+    bool cold=false;
+    Check(!ConsumeDormantModeNotice(cold,true),"cold/retry observer is silent");
+    bool live=true;
+    Check(ConsumeDormantModeNotice(live,true)&&!live,"actual dormant notice independent of cleanup proof");
+    Check(!ConsumeDormantModeNotice(live,true),"no duplicate notification");
+    live=true;
+    Check(!ConsumeDormantModeNotice(live,false)&&!live&&!ConsumeDormantModeNotice(live,true),"opt-out consumes transfer without late replay");
     Check(ParseModeSwitchNotifications("{}")==S::Enabled,"old settings default notifications on");
     Check(ParseModeSwitchNotifications(R"({"Other":{"ShowModeSwitchNotifications":false}})")==S::Enabled,"nested preference ignored");
     Check(ParseModeSwitchNotifications(R"({"ShowModeSwitchNotifications":true})")==S::Enabled,"explicit notice on");
@@ -105,7 +112,7 @@ void CheckDefaultActivation(){
     value=5;Check(DecodeCoreControl(&copy)==CoreControlCommand::WakeResident,"Core wake packet");
     value=6;Check(DecodeCoreControl(&copy)==CoreControlCommand::WakeResidentSettings,"Core settings wake packet");
     value=7;Check(DecodeCoreControl(&copy)==CoreControlCommand::RequestStandby,"resident standby packet");
-    value=8;Check(!DecodeCoreControl(&copy),"Core unknown command rejected");
+    value=8;Check(DecodeCoreControl(&copy)==CoreControlCommand::WakeResidentUrl&&ShouldWakeDormantCore(4,true)&&ShouldWakeDormantCore(4,false),"Core URL wake packet");value=9;Check(!DecodeCoreControl(&copy),"Core unknown command rejected");
     Check(CanManageDormant(CoreControlStatus::Dormant,true,true,false)&&
         !CanManageDormant(CoreControlStatus::Active,true,true,false)&&!CanManageDormant(CoreControlStatus::Dormant,false,true,false)&&
         !CanManageDormant(CoreControlStatus::Dormant,true,false,false)&&!CanManageDormant(CoreControlStatus::Dormant,true,true,true),"dormant management admission");

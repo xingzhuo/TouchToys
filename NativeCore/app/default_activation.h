@@ -33,6 +33,10 @@ constexpr BootAdmission SelectFormalBootAdmission(bool tabletOnly,bool trustedPi
     if(!desktopReady)return canWait?BootAdmission::WaitForDesktop:BootAdmission::Ordinary;
     return BootAdmission::Ordinary;
 }
+// Wake 1 is a plain interactive launch: open Settings only if the Core
+// already existed. A newly-created observer keeps its selected background role.
+constexpr bool ShouldWakeDormantCore(int wake,bool alreadyRunning)noexcept{return wake==2||wake==4||(wake==1&&alreadyRunning);}
+static_assert(!ShouldWakeDormantCore(0,true)&&!ShouldWakeDormantCore(0,false)&&ShouldWakeDormantCore(1,true)&&!ShouldWakeDormantCore(1,false)&&ShouldWakeDormantCore(2,true)&&ShouldWakeDormantCore(2,false));
 constexpr bool CoreStartupReady(CoreControlStatus status)noexcept{
     return status==CoreControlStatus::Dormant||status==CoreControlStatus::Active;
 }

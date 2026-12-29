@@ -38,23 +38,22 @@ internal sealed partial class EdgeGesture : IDisposable
     private RawTopContact? rawTopCallback;
     private RawPassiveFrame? passiveCallback;
     private PassiveGlobalTouch? passiveGlobal;
-    private Func<bool>? relayStopped;
     private bool passiveDecoderMissing,passiveSawFrame,rawTopWanted;
-    internal string? PassiveTouchStatus=>!GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch)?null:
+    internal string? PassiveTouchStatus=>!store.Value.MultiTouch.Enabled?null:
         rawTopUnavailable||passiveDecoderMissing?Services.Localization.T("全局手势兼容模式不可用：未找到支持的触摸屏输入。"):
         !PassiveRawLive||rawTopWindow==0||!passiveSawFrame?Services.Localization.T("全局手势兼容模式已选用，等待有效的触摸屏输入。"):
         Services.Localization.T("全局手势兼容模式：识别手势，不拦截触摸。");
-    internal void AttachPassiveGlobalTouch(Func<bool> relayStopped,Action<GestureAction,Win32.POINT> trigger)
+    internal void AttachPassiveGlobalTouch(Action<GestureAction,Win32.POINT> trigger)
     {
         if(disposed||passiveGlobal!=null)return;
-        this.relayStopped=relayStopped;
         passiveGlobal=new(store,dispatch,()=>PassiveRawLive&&rawTopWindow!=0&&!passiveDecoderMissing,PassiveReserved);
         passiveGlobal.Trigger+=trigger;
         passiveCallback=OnPassiveFrame;
         SyncRawTop();
     }
-    private bool PassiveRequested=>passiveGlobal!=null&&GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch);
-    private bool PassiveRawLive=>PassiveRequested&&!disposed&&!appearanceWork.Closed&&!TabletRuntime.Paused&&!DesktopVisibility.Locked&&!globalTop&&relayStopped?.Invoke()==true;
+    private bool PassiveRequested=>passiveGlobal!=null&&store.Value.MultiTouch.Enabled;
+    internal bool IsPassiveInputEligible=>PassiveRawLive;
+    private bool PassiveRawLive=>PassiveRequested&&!disposed&&!appearanceWork.Closed&&!TabletRuntime.InputPaused&&!DesktopVisibility.Locked;
     private bool PassiveReserved(Win32.POINT p)
     {
         var hit=WindowFromPoint(p);
@@ -127,13 +126,11 @@ internal sealed partial class EdgeGesture : IDisposable
     private double lastDistance, velocity;
     private bool tracking, revealing, rebuilding, horizontal, bottomIndicatorUp;
     private nint gestureWindow;
-    private bool globalTop;
     private bool indicatorVisible, indicatorSuppressed, bottomEnabled;
     internal bool IsRefreshActive=>refreshBars.IsRunning;
     internal bool IsIndicatorPresented=>visualWindows.Any(Win32.IsWindowVisible)||bottomInputs.Values.Any(Win32.IsWindowVisible);
     public void SuppressIndicator(bool value) { if(disposed||appearanceWork.Closed||indicatorSuppressed==value)return;indicatorEpoch.Invalidate();indicatorSuppressed=value;if(value){indicatorVisible=false;indicatorHide.Stop();StopBarGeometry();tapTimer.Stop();taps.Reset();foreach(var h in visualWindows)Win32.ShowWindow(h,0);foreach(var h in bottomInputs.Values)Win32.ShowWindow(h,0);}else{Update();if(Enabled(EdgeKind.Bottom))ShowBottomIndicator();} }
 
-    public void SetGlobalTop(bool value){if(disposed)return;globalTop=value;Update();}
     private bool refreshing, disposed;
     private readonly bool observe=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--observe-edge-input");
     private OverlayTimer? observeTimer;
@@ -144,9 +141,9 @@ internal sealed partial class EdgeGesture : IDisposable
     private readonly OverlayTimer compatBlink;
     private readonly Win32.WndProc hintProcedure;
     private void Observe(string text){if(observe)TouchAssistant.Services.Diagnostics.Event("EdgeObserve",text);}
-    private void ObserveWindows(){if(disposed||appearanceWork.Closed)return;foreach(var (h,edge) in windows){if(!Win32.GetWindowRect(h,out var r))continue;GetLayeredWindowAttributes(h,out _,out byte alpha,out _);var p=new Win32.POINT((r.Left+r.Right)/2,(r.Top+r.Bottom)/2);TouchAssistant.Services.Diagnostics.State("EdgeObserve.Window."+h,$"Edge={edge}; Visible={Win32.IsWindowVisible(h)}; Enabled={Enabled(edge)}; Compat={Compatibility}; Global={globalTop}; MultiTouch={store.Value.MultiTouch.Enabled}; Master={store.Value.MultiTouch.EdgeEnabled}; Style={WindowStyle(h,-20):X}; Alpha={alpha}; Bounds={r.Left},{r.Top},{r.Width},{r.Height}; Hit={HitDescription(p)}");}}
+    private void ObserveWindows(){if(disposed||appearanceWork.Closed)return;foreach(var (h,edge) in windows){if(!Win32.GetWindowRect(h,out var r))continue;GetLayeredWindowAttributes(h,out _,out byte alpha,out _);var p=new Win32.POINT((r.Left+r.Right)/2,(r.Top+r.Bottom)/2);TouchAssistant.Services.Diagnostics.State("EdgeObserve.Window."+h,$"Edge={edge}; Visible={Win32.IsWindowVisible(h)}; Enabled={Enabled(edge)}; Compat={Compatibility}; MultiTouch={store.Value.MultiTouch.Enabled}; Master={store.Value.MultiTouch.EdgeEnabled}; Style={WindowStyle(h,-20):X}; Alpha={alpha}; Bounds={r.Left},{r.Top},{r.Width},{r.Height}; Hit={HitDescription(p)}");}}
 
-    private bool lastGuard;private bool rangeMode;private bool lastCompatibility;
+    private bool lastGuard;
     private EdgeKind kind;
     public event Action<EdgeSwipe>? Swipe;
     private static readonly bool traceEnabled=Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--touch-smoke");
@@ -166,12 +163,19 @@ internal sealed partial class EdgeGesture : IDisposable
         tapTimer=new OverlayTimer(dispatch);tapTimer.IsRepeating=false;tapTimer.Interval=TimeSpan.FromMilliseconds(GetDoubleClickTime());
         tapTimer.Tick+=(_,_)=>{if(!disposed&&!appearanceWork.Closed&&!DesktopVisibility.Locked&&taps.Flush(Environment.TickCount64) is {} gesture&&Enabled(EdgeKind.Bottom)&&!indicatorSuppressed&&InputDesktopState.CanInteract())IndicatorAction?.Invoke(gesture,tapOrigin);};
 
-        lastGuard = store.Value.CloseGuardEnabled; lastCompatibility=Compatibility; enabledHintMask=CurrentHintMask();MousePassthrough.RealMouseActivity+=MouseActivity; Rebuild(); store.Changed += Update;TabletRuntime.Changed+=PostureChanged;DesktopVisibility.Changed+=DesktopChanged;
+        lastGuard = store.Value.CloseGuardEnabled; enabledHintMask=CurrentHintMask();MousePassthrough.RealMouseActivity+=MouseActivity; Rebuild(); store.Changed += Update;TabletRuntime.Changed+=PostureChanged;DesktopVisibility.Changed+=DesktopChanged;
         if(observe){observeTimer=new OverlayTimer(dispatch);observeTimer.Interval=TimeSpan.FromSeconds(1);observeTimer.Tick+=(_,_)=>ObserveWindows();observeTimer.Start();Observe("Manual capture started; no synthetic input");}
         OverlayOrder.ForegroundChanged += ForegroundChanged;
         if (Enabled(EdgeKind.Bottom)) ShowBottomIndicator();
     }
     public void ShowTopHint()=>SyncEdgeHints();
+    internal void ShowStartupTopHint(){
+        if(!RawTopLive||!InputDesktopState.CanInteract())return;
+        foreach(var edge in new[]{EdgeKind.TopLeft,EdgeKind.TopRight})
+            if(Enabled(edge)&&windows.Any(x=>x.Value==edge&&Win32.IsWindowVisible(x.Key)))
+                hintStarted[edge]=Environment.TickCount64;
+        if(hintStarted.Count>0&&!compatBlink.IsRunning){BlinkCompatibilityHints();if(hintStarted.Count>0)compatBlink.Start();}
+    }
     [DllImport("gdi32")] private static extern nint CreateRoundRectRgn(int left,int top,int right,int bottom,int width,int height);
     private static bool DeleteObject(nint obj)=>Win32.DeleteObject(obj);
     [DllImport("user32")] private static extern int SetWindowRgn(nint hwnd,nint region,bool redraw);
@@ -187,14 +191,14 @@ internal sealed partial class EdgeGesture : IDisposable
         if(SetWindowRgn(h,region,true)==0)DeleteObject(region);else roundedSizes[h]=(w,height);
     }
     private int TopWidth(EdgeKind edge,int screenWidth)=>Math.Max(1,(int)Math.Round(screenWidth*(edge==EdgeKind.TopLeft?store.Value.CompatibilityLeftWidth:store.Value.CompatibilityRightWidth)/100));
-    private byte RegionAlpha(EdgeKind edge)=>Compatibility?(byte)Math.Clamp(Math.Round(255*store.Value.RegionOpacity((int)edge)),1,255):(byte)1;
+    private byte RegionAlpha(EdgeKind edge)=>(byte)Math.Clamp(Math.Round(255*store.Value.RegionOpacity((int)edge)),1,255);
     private byte TopAlpha => 1;
-    private bool Compatibility=>store.Value.MultiTouch.TransparentEdgeMode||!GlobalTouchGestures.HasAccess()||GlobalTouchGestures.CompatibilityRequested(store.Value.MultiTouch);
+    private static bool Compatibility=>true;
     internal bool CompatibilityActive=>Compatibility;
     private bool Bound(EdgeKind edge){var action=edge==EdgeKind.Bottom?TouchAssistant.Services.ApplicationBindings.Bottom(store.Value):store.Value.EdgeGestures[(int)edge];return action.Enabled&&action.Kind!=ActionKind.None&&(edge is EdgeKind.Left or EdgeKind.Right||store.Value.MultiTouch.EdgeEnabled);}
     private bool IndicatorCanRun(string key)=>store.Value.ShowBottomIndicator&&!indicatorSuppressed&&store.Value.IndicatorActions.TryGetValue(key,out var action)&&action.Enabled&&action.Kind!=ActionKind.None;
     private bool IndicatorEnabled=>store.Value.ShowBottomIndicator&&!indicatorSuppressed&&store.Value.IndicatorActions.Values.Any(action=>action.Enabled&&action.Kind!=ActionKind.None);
-    private bool Enabled(EdgeKind edge)=>!TabletRuntime.Paused&&(edge==EdgeKind.Bottom?(Bound(edge)||IndicatorEnabled):(Bound(edge)&&Compatibility));
+    private bool Enabled(EdgeKind edge)=>!TabletRuntime.InputPaused&&(edge==EdgeKind.Bottom?(Bound(edge)||IndicatorEnabled):(Bound(edge)&&Compatibility));
 
 
     private void ForegroundChanged(nint handle) { if(disposed||appearanceWork.Closed)return;Update(); Win32.GetWindowThreadProcessId(handle,out uint pid); if (pid != Environment.ProcessId && Enabled(EdgeKind.Bottom)) ShowBottomIndicator(); }
@@ -210,7 +214,7 @@ internal sealed partial class EdgeGesture : IDisposable
     private void PostureChanged(){
         if(disposed||appearanceWork.Closed)return;Update();
     }
-    private bool RawTopLive=>!disposed&&!appearanceWork.Closed&&!TabletRuntime.Paused&&!DesktopVisibility.Locked&&lastCompatibility;
+    private bool RawTopLive=>!disposed&&!appearanceWork.Closed&&!TabletRuntime.InputPaused&&!DesktopVisibility.Locked;
     private void StopRawTop(){
         rawTopWanted=passiveSawFrame=false;
         passiveGlobal?.Reset();
@@ -331,34 +335,21 @@ internal sealed partial class EdgeGesture : IDisposable
             (previous.Band,previous.Column,Math.Min(16,previous.Samples+1),previous.At);
     }
     private Win32.RECT rawTopDiagnosticBounds;
-    private void QueueTopContact(EdgeKind edge,Win32.POINT point,bool raw,bool quickSwipe=false,bool relay=false){
+    private void QueueTopContact(EdgeKind edge,Win32.POINT point,bool raw,bool quickSwipe=false){
         if(!RawTopLive||!Enabled(edge)||!InputDesktopState.CanInteract())return;
         var epoch=rawTopEpoch;
         long now=Environment.TickCount64;
         dispatch.TryEnqueue(()=>{
-            if(epoch!=rawTopEpoch||!RawTopLive||!Enabled(edge)||!InputDesktopState.CanInteract()||raw&&rawTopWindow==0||relay&&(!globalTop||!store.Value.MultiTouch.TransparentEdgeMode))return;
+            if(epoch!=rawTopEpoch||!RawTopLive||!Enabled(edge)||!InputDesktopState.CanInteract()||raw&&rawTopWindow==0)return;
             if(lastTopActivation is {} previous&&previous.Edge==edge&&Core.GestureGeometry.DuplicateTopContact(now-previous.At,previous.Raw,raw)){
                 if(raw)TouchAssistant.Services.Diagnostics.Edge(quickSwipe?$"Top Raw swipe coalesced edge={edge}":$"Top Raw contact coalesced edge={edge}");
                 return;
             }
             lastTopActivation=(edge,raw,now);
             if(tracking)Cancel();
-            TouchAssistant.Services.Diagnostics.Edge(quickSwipe?$"Top Raw swipe commit edge={edge}":raw?$"Top Raw contact commit edge={edge}":relay?$"Top Relay physical contact commit edge={edge}":$"Top Pointer contact commit edge={edge}");
+            TouchAssistant.Services.Diagnostics.Edge(quickSwipe?$"Top Raw swipe commit edge={edge}":raw?$"Top Raw contact commit edge={edge}":$"Top Pointer contact commit edge={edge}");
             Swipe?.Invoke(new(edge,EdgePhase.ActivateTop,point,0,0));
         });
-    }
-    internal void HandleCompatibilityRelayTopPoint(uint id,uint msg,Win32.POINT point){
-        if(msg==0x24c){EndTopPanel(TopInput.Relay,id,true);return;}
-        if(!RawTopLive||!globalTop||!store.Value.MultiTouch.TransparentEdgeMode){EndTopPanel(TopInput.Relay,id,true);return;}
-        if(msg==0x245){MoveTopPanel(TopInput.Relay,id,point);return;}
-        if(msg==0x247){MoveTopPanel(TopInput.Relay,id,point);EndTopPanel(TopInput.Relay,id,false);return;}
-        if(msg!=0x246)return;
-        foreach(var (h,edge) in windows){
-            if(edge is not (EdgeKind.TopLeft or EdgeKind.TopRight)||!Enabled(edge)||!Win32.IsWindowVisible(h)||
-               !Win32.GetWindowRect(h,out var r)||!Core.GestureGeometry.TopContactStartsInside(point.X,point.Y,r.Left,r.Top,r.Right,r.Bottom))continue;
-            if(!StartTopPanel(edge,point,TopInput.Relay,id,true))QueueTopContact(edge,point,false,relay:true);
-            return;
-        }
     }
     private void HandleTopPointer(EdgeKind edge,uint msg,uint id,Win32.POINT? point,uint flags){
         if(msg==0x246){
@@ -383,14 +374,13 @@ internal sealed partial class EdgeGesture : IDisposable
     private void Update()
     {
         if(disposed||appearanceWork.Closed)return;
-        if(TabletRuntime.Paused||DesktopVisibility.Locked){
+        if(TabletRuntime.InputPaused||DesktopVisibility.Locked){
             StopRawTop();Cancel();indicatorEpoch.Invalidate();
             compatBlink.Stop();hintStarted.Clear();enabledHintMask=CurrentHintMask();StopBarGeometry();indicatorHide.Stop();tapTimer.Stop();indicatorVisible=false;bottomEnabled=false;
             foreach(var h in windows.Keys.Concat(visualWindows).Concat(compatHints)){DesktopVisibility.ForgetWindow(h);Win32.ShowWindow(h,0);}
             return;
         }
         bool compatibility=Compatibility;
-        if(rangeMode!=store.Value.MultiTouch.EdgeCompatibilityMode||compatibility!=lastCompatibility){rangeMode=store.Value.MultiTouch.EdgeCompatibilityMode;lastCompatibility=compatibility;Rebuild();return;}
         SyncRawTop();
         if (tracking && !Enabled(kind)) Cancel();
         bool enabledNow=Enabled(EdgeKind.Bottom)&&store.Value.ShowBottomIndicator;if(enabledNow&&!bottomEnabled)ShowBottomIndicator();if(!enabledNow){if(indicatorVisible)indicatorEpoch.Invalidate();indicatorVisible=false;}bottomEnabled=enabledNow;
@@ -413,7 +403,7 @@ internal sealed partial class EdgeGesture : IDisposable
     // A bounds/visibility line does not tell us what Windows would hit.
     // Sample after updating our windows; record only broad owner categories.
     private void ReportCompatibilityTopHits(){
-        if(!Compatibility||DesktopVisibility.Locked||TabletRuntime.Paused)return;
+        if(!Compatibility||DesktopVisibility.Locked||TabletRuntime.InputPaused)return;
         foreach(var (h,edge) in windows){
             if(edge is not (EdgeKind.TopLeft or EdgeKind.TopRight)||!Enabled(edge)||!Win32.IsWindowVisible(h)||
                !Win32.GetWindowRect(h,out var rect)||rect.Width<1||rect.Height<1)continue;
@@ -582,7 +572,7 @@ internal sealed partial class EdgeGesture : IDisposable
     private void SyncEdgeHints(){
         int active=CurrentHintMask(),newlyEnabled=active&~enabledHintMask;
         enabledHintMask=active;
-        if(disposed||appearanceWork.Closed||DesktopVisibility.Locked||TabletRuntime.Paused)return;
+        if(disposed||appearanceWork.Closed||DesktopVisibility.Locked||TabletRuntime.InputPaused)return;
         foreach(var edge in new[]{EdgeKind.TopLeft,EdgeKind.TopRight,EdgeKind.Bottom}){
             int bit=1<<(int)edge;
             if((newlyEnabled&bit)!=0)hintStarted[edge]=Environment.TickCount64;
@@ -591,7 +581,7 @@ internal sealed partial class EdgeGesture : IDisposable
         if(hintStarted.Count>0&&!compatBlink.IsRunning){BlinkCompatibilityHints();if(hintStarted.Count>0)compatBlink.Start();}
     }
     private void BlinkCompatibilityHints(){
-        if(disposed||appearanceWork.Closed||DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract()){
+        if(disposed||appearanceWork.Closed||DesktopVisibility.Locked||TabletRuntime.InputPaused||!InputDesktopState.CanInteract()){
             hintStarted.Clear();compatBlink.Stop();foreach(var h in compatHints)Win32.ShowWindow(h,0);return;
         }
         long now=Environment.TickCount64;
@@ -765,8 +755,8 @@ internal sealed partial class EdgeGesture : IDisposable
     private void ProcessPoint(nint h,uint msg,uint id,Win32.POINT point,uint flags)
     {
         if(disposed||appearanceWork.Closed||!windows.ContainsKey(h))return;
-        if(DesktopVisibility.Locked||TabletRuntime.Paused||((msg is 0x246 or 0x247)&&!InputDesktopState.CanInteract())){Cancel();return;}
-        if(msg is 0x246 or 0x247)Observe($"Contact={msg:X}; Edge={windows.GetValueOrDefault(h)}; Id={id}; Point={point.X},{point.Y}; Tracking={tracking}; Compatibility={Compatibility}; Global={globalTop}; Enabled={Enabled(windows.GetValueOrDefault(h))}");
+        if(DesktopVisibility.Locked||TabletRuntime.InputPaused||((msg is 0x246 or 0x247)&&!InputDesktopState.CanInteract())){Cancel();return;}
+        if(msg is 0x246 or 0x247)Observe($"Contact={msg:X}; Edge={windows.GetValueOrDefault(h)}; Id={id}; Point={point.X},{point.Y}; Tracking={tracking}; Compatibility={Compatibility}; Enabled={Enabled(windows.GetValueOrDefault(h))}");
         if(msg==0x246&&Compatibility&&windows.GetValueOrDefault(h) is EdgeKind.Left or EdgeKind.Right){
             var side=windows[h];
             var top=side==EdgeKind.Right?EdgeKind.TopRight:EdgeKind.TopLeft;
@@ -774,7 +764,6 @@ internal sealed partial class EdgeGesture : IDisposable
                 point.X>=r.Left&&point.X<r.Right&&point.Y>=r.Top&&point.Y<r.Bottom);
             if(shared)TouchAssistant.Services.Diagnostics.Edge($"Top overlap-down routed to {side}");
         }
-        if(globalTop&&!Compatibility&&!bottomInputs.Values.Contains(h)){if(msg==0x246)Observe("Ignored: global path owns edge");return;}
                 if (msg == 0x246 && !tracking && windows.TryGetValue(h, out kind) && Enabled(kind))
                 {
                     indicatorEpoch.Invalidate();pointer=id;gestureWindow=h;start=point;downTime=lastTime=Environment.TickCount64;travel=0;tapTimer.Stop();lastDistance=velocity=0;tracking=true;

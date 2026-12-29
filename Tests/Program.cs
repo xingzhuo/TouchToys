@@ -8,6 +8,8 @@ if(args.Contains("--v087")){V087Checks.Run();return;}
 int count = 0;
 void Check(bool condition, string description) { if (!condition) throw new Exception(description); count++; }
 
+await GithubUpdateChecks.Run(Check);
+
 {
     var frame=new PassiveTouchFrames();
     var events=new List<(uint Id,int Y,bool Down,bool Up)>();
@@ -32,16 +34,31 @@ void Check(bool condition, string description) { if (!condition) throw new Excep
     frame.Feed(7,new[]{P(1,30),P(2,32)},500,Record,Cancel);
     frame.Feed(7,new[]{P(1,0,0),P(2,0,0)},1300,Record,Cancel);
     Check(canceled==2&&frame.Idle&&events.Count==4,"a stale frame cannot finish a gesture");
-    Check(!JsonSerializer.Deserialize<Settings>("{}")!.MultiTouch.GlobalCompatibilityMode&&
-           JsonSerializer.Deserialize<Settings>("{" + "\"MultiTouch\":{\"GlobalCompatibilityMode\":true}}")!.MultiTouch.GlobalCompatibilityMode,
-           "global compatibility is independent and preserves existing normal mode on upgrade");
+    var defaults=JsonSerializer.Deserialize<Settings>("{}")!;defaults.Normalize();
+    Check(defaults.MultiTouch.GlobalCompatibilityMode&&defaults.MultiTouch.TransparentEdgeMode&&defaults.IsEdgeGroupEnabled(1,4),"new profile defaults to compatibility and top edge");
+    var retired=JsonSerializer.Deserialize<Settings>("{\"SchemaVersion\":11,\"MultiTouch\":{\"Enabled\":true,\"EdgeEnabled\":false,\"GlobalCompatibilityMode\":false,\"TransparentEdgeMode\":false}}")!;retired.Normalize();
+    Check(retired.MultiTouch.Enabled&&retired.MultiTouch.GlobalCompatibilityMode&&retired.MultiTouch.TransparentEdgeMode&&!retired.IsEdgeGroupEnabled(1,4),"legacy explicitly disabled top retained; retired modes forced compatible");
+    var explicitCurrent=JsonSerializer.Deserialize<Settings>("{\"SchemaVersion\":11,\"MultiTouch\":{\"GestureSchema\":1,\"Enabled\":true,\"EdgeEnabled\":false}}")!;explicitCurrent.Normalize();
+    Check(!explicitCurrent.IsEdgeGroupEnabled(1,4),"current schema explicitly disabled top retained");
+    retired.MultiTouch.GlobalCompatibilityMode=false;retired.MultiTouch.TransparentEdgeMode=false;
+    Check(retired.MultiTouch.GlobalCompatibilityMode&&retired.MultiTouch.TransparentEdgeMode,"old mode assignments cannot reactivate privileged relay");
 }
 
+var compatibilityExit=HostExitEvidence.ForCompatibilityHost();
+Check(compatibilityExit.Describe().Contains("EdgeAppearance=Missing")&&!compatibilityExit.Describe().Contains("Relay="),"compatibility host requires actual raw-edge release, not retired privileged relay");
+foreach(var url in TouchAssistant.Services.BuiltinCommands.All)Check(TouchAssistant.Services.BuiltinCommands.TryGetWakeCommand("touchtoys://builtin/"+url.Command,out var parsed)&&parsed==url.Command,"allowlisted URL wake");
+foreach(var invalid in new[]{"touchtoys://builtin/Unknown","touchtoys://builtin/ControlCenter?x=1","touchtoys://other/ControlCenter","touchtoys://builtin/ControlCenter/","touchtoys://builtin@evil/ControlCenter","https://builtin/ControlCenter","touchtoys://builtin/ControlCenter#junk"})Check(!TouchAssistant.Services.BuiltinCommands.TryGetWakeCommand(invalid,out _),"malformed or unknown URL never wakes");
+Check(OriginalHostArguments.TryParseDetached(new[]{"--native-after-core","1","2","3","4","--url-wake"},out var uriWakeHandles,out bool uriWakeSettings,out bool uriWakeManual)&&uriWakeHandles.Length==4&&!uriWakeSettings&&uriWakeManual,"URL wake marker uses authenticated detached parser");
+Check(!TabletModePolicy.EndUrlDemand(true,true,false,true,false)&&!TabletModePolicy.EndUrlDemand(true,true,true,false,false),"URL lease holds while delivery or execution pending");
+Check(!TabletModePolicy.EndUrlDemand(true,true,false,false,true)&&TabletModePolicy.EndUrlDemand(true,true,false,false,false),"URL lease holds only while feature visible");
+Check(TabletModePolicy.EndUrlDemand(true,false,false,true,true)&&TabletModePolicy.EndUrlDemand(false,true,false,true,true),"URL lease ends on lock or posture change");
+Check(!TouchAssistant.Services.BuiltinCommands.CanTransport("touchtoys://builtin/Stage\r\n")&&!TouchAssistant.Services.BuiltinCommands.CanTransport(new string('x',257)),"URL transport rejects control chars and oversize");
 Check(new Settings().ShowModeSwitchNotifications,"default mode switch reminders enabled");
 Check(JsonSerializer.Deserialize<Settings>("{}")!.ShowModeSwitchNotifications,"old settings inherit enabled mode reminders");
 Check(!JsonSerializer.Deserialize<Settings>("{\"ShowModeSwitchNotifications\":false}")!.ShowModeSwitchNotifications,"explicitly disabled mode reminders persist");
 Check(TabletModePolicy.OnDetachedHostReady(true,true,false,true)==ModeSwitchNotice.Tablet&&TabletModePolicy.OnDetachedHostReady(true,true,false,false)==ModeSwitchNotice.MainHost,"confirmed detached host switch describes tablet or manual wake");
-Check(TabletModePolicy.OnDetachedHostReady(false,true,false,true)==ModeSwitchNotice.None&&TabletModePolicy.OnDetachedHostReady(true,false,false,true)==ModeSwitchNotice.None&&TabletModePolicy.OnDetachedHostReady(true,true,true,true)==ModeSwitchNotice.None,"disabled, ordinary or paused start does not announce handoff");
+Check(TabletModePolicy.OnDetachedHostReady(false,true,false,true)==ModeSwitchNotice.None&&TabletModePolicy.OnDetachedHostReady(true,false,false,true)==ModeSwitchNotice.None&&TabletModePolicy.OnDetachedHostReady(true,true,true,true)==ModeSwitchNotice.None,"disabled, ordinary or paused tablet start does not announce handoff");
+Check(TabletModePolicy.OnDetachedHostReady(true,true,false,true,true)==ModeSwitchNotice.None&&TabletModePolicy.OnDetachedHostReady(true,true,true,false)==ModeSwitchNotice.MainHost,"cold Core startup does not notify; confirmed manual MainHost switch still notifies when tablet features paused");
 Check(TabletModePolicy.OnInPlaceModeChanged(true,false,false,true)==ModeSwitchNotice.TouchPaused&&TabletModePolicy.OnInPlaceModeChanged(true,false,true,false)==ModeSwitchNotice.TouchResumed,"in-place notification truthfully covers pause and resume");
 Check(TabletModePolicy.OnInPlaceModeChanged(true,false,null,false)==ModeSwitchNotice.None&&TabletModePolicy.OnInPlaceModeChanged(true,false,true,true)==ModeSwitchNotice.None&&TabletModePolicy.OnInPlaceModeChanged(false,false,true,false)==ModeSwitchNotice.None&&TabletModePolicy.OnInPlaceModeChanged(true,true,false,true)==ModeSwitchNotice.None,"in-place notification excludes initial state, duplicates, disabled and actual process handoff");
 
@@ -727,12 +744,16 @@ Check(OriginalHostArguments.IsStartup(new[]{"--startup"})&&OriginalHostArguments
 Check(!OriginalHostArguments.IsStartup(Array.Empty<string>())&&!OriginalHostArguments.IsStartup(new[]{"--settings"}),"interactive activation is not startup");
 Check(!OriginalHostArguments.IsOrdinaryActivation(new[]{"--startup","--settings"},null,null)&&!OriginalHostArguments.IsOrdinaryActivation(new[]{"--startup"},"touchtoys://native-settings",null),"startup cannot combine with wake or URI");
 Check(OriginalHostArguments.IsOrdinaryActivation(Array.Empty<string>(),null,null)&&OriginalHostArguments.IsOrdinaryActivation(new[]{"--settings"},null,null),"existing interactive activation preserved");
-Check(OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(false,false,null),"ordinary interactive launch opens settings while Core is dormant");
+Check(!OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(false,false,null),"ordinary cold launch stays silent while Core is dormant");
 Check(OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(false,true,null),"explicit --settings opens settings while Core is dormant");
 Check(OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(false,true,"touchtoys://native-settings"),"native-settings protocol opens settings while Core is dormant");
 Check(!OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(false,false,"touchtoys://other"),"non-settings protocol is not misrouted to Settings while Core is dormant");
 Check(!OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(true,false,null)&&!OriginalHostArguments.ShouldOpenSettingsWhenCoreDormant(true,true,"touchtoys://native-settings"),"StartupTask and --startup remain silent while Core is dormant");
-Check(OriginalHostArguments.CanShowStartupAvailability(Array.Empty<string>(),null,null,false),"Plain interactive launch may present input-free settings");
+Check(!OriginalHostArguments.CanShowStartupAvailability(Array.Empty<string>(),null,null,false),"Plain cold launch never presents input-free settings");
+Check(OriginalHostArguments.PlainInteractiveLaunch(Array.Empty<string>(),null,null,false)&&!OriginalHostArguments.PlainInteractiveLaunch(Array.Empty<string>(),null,null,true),"Only genuine ordinary interactive entry may request existing settings");
+Check(!OriginalHostArguments.InitialSettingsRequested(false,false,false)&&OriginalHostArguments.InitialSettingsRequested(false,true,false)&&OriginalHostArguments.InitialSettingsRequested(false,false,true)&&!OriginalHostArguments.InitialSettingsRequested(true,true,true),"Only explicit settings or verified settings handoff opens cold Settings, never StartupTask");
+Check(OriginalHostArguments.ForwardSettingsToExisting(false,true,false)&&OriginalHostArguments.ForwardSettingsToExisting(false,false,true)&&!OriginalHostArguments.ForwardSettingsToExisting(true,true,true),"Existing resident accepts explicit or ordinary repeat click but not StartupTask");
+Check(GestureGeometry.ShowStartupTopHint(true,true,false)&&!GestureGeometry.ShowStartupTopHint(true,false,false)&&!GestureGeometry.ShowStartupTopHint(true,true,true)&&!GestureGeometry.ShowStartupTopHint(false,true,false),"Startup top hint limited to normal production background launch");
 Check(OriginalHostArguments.IsSettingsOnly(new[]{"--settings-only"},false),"Settings-only route is available explicitly");
 Check(!OriginalHostArguments.IsSettingsOnly(new[]{"--settings-only"},true),"Background startup may not display settings-only UI");
 Check(!OriginalHostArguments.IsSettingsOnly(new[]{"--settings-only","--startup"},false),"Settings-only route rejects mixed arguments");

@@ -7,29 +7,28 @@
     <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>TouchAssistant</RootNamespace>
-    <Version>0.8.55.1</Version>
+    <Version>0.8.55.2</Version>
     <AssemblyName>TouchToys</AssemblyName>
     <Product>TouchToys</Product>
     <Title>TouchToys</Title>
     <AssemblyTitle>TouchToys</AssemblyTitle>
     <Description>TouchToys</Description>
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;tools\**</DefaultItemExcludes>
-    <ApplicationIcon>Assets\TouchToys.ico</ApplicationIcon>
-    <ApplicationManifest Condition="'$(EnableUIAccess)' != 'true'">app.manifest</ApplicationManifest>
-    <ApplicationManifest Condition="'$(EnableUIAccess)' == 'true'">app.uiaccess.manifest</ApplicationManifest>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;tools\**;packaging\LocalSigning\**</DefaultItemExcludes>
+    <ApplicationIcon Condition="'$(PrivateReleaseBrandingDirectory)' == ''">Assets\TouchToys.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(PrivateReleaseBrandingDirectory)' != ''">$(PrivateReleaseBrandingDirectory)\TouchToys.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x86'">win-x86</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <IntermediateOutputPath Condition="'$(EnableUIAccess)' == 'true'">obj\$(Platform)\UIAccess\</IntermediateOutputPath>
-    <OutputPath Condition="'$(EnableUIAccess)' == 'true'">bin\$(Platform)\UIAccess\</OutputPath>
     <TieredPGO>true</TieredPGO>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <SelfContained>true</SelfContained>
+    <SelfContained Condition="'$(LeanFormal)' != 'true'">true</SelfContained>
+    <SelfContained Condition="'$(LeanFormal)' == 'true'">false</SelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -57,8 +56,10 @@
     <EmbeddedResource Include="Assets/Localization.tsv" LogicalName="TouchToys.Localization.tsv" />
     <Content Include="Assets\TabletButtons\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="USER_GUIDE.md;CHANGELOG.md;DIAL_RESEARCH.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="Assets\TouchToys.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\TouchToys.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\TouchToys.png" CopyToOutputDirectory="PreserveNewest" Condition="'$(PrivateReleaseBrandingDirectory)' == ''" />
+    <Content Include="$(PrivateReleaseBrandingDirectory)\TouchToys.png" Link="Assets\TouchToys.png" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" Condition="'$(PrivateReleaseBrandingDirectory)' != ''" />
+    <Content Include="Assets\TouchToys.ico" CopyToOutputDirectory="PreserveNewest" Condition="'$(PrivateReleaseBrandingDirectory)' == ''" />
+    <Content Include="$(PrivateReleaseBrandingDirectory)\TouchToys.ico" Link="Assets\TouchToys.ico" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" Condition="'$(PrivateReleaseBrandingDirectory)' != ''" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Compile Remove="Tests\**\*.cs" />
     <EmbeddedResource Remove="Tests\**\*" />
@@ -70,7 +71,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(HintLifecycleChecks)' == 'true'">
     <Compile Include="Tests/HintLifecycle/Checks.cs" />
-    <Compile Include="Tests/HintLifecycle/GlobalEdgeChecks.cs" />
   </ItemGroup>
   <!-- Optional explicit development bridge path; signed test packaging copies the Release sibling. -->
   <PropertyGroup Condition="'$(NativeBridgePath)' != ''">
@@ -108,7 +108,7 @@
     <AssemblyMetadata Include="TouchToys.SharedWindowsAppSDK" Value="true" />
   </ItemGroup>
   <Target Name="ValidateSharedWindowsAppSDK" BeforeTargets="PrepareForBuild" Condition="'$(SharedWindowsAppSDK)' == 'true'">
-    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(WindowsAppSDKSelfContained)' != 'false' Or '$(SelfContained)' != 'true' Or '$(WindowsAppSdkBootstrapInitialize)' != 'false'" Text="Shared Windows App SDK requires the formal packaged candidate, static framework dependency and app-local .NET." />
+    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(WindowsAppSDKSelfContained)' != 'false' Or ('$(SelfContained)' != 'true' And '$(LeanFormal)' != 'true') Or '$(WindowsAppSdkBootstrapInitialize)' != 'false'" Text="Shared Windows App SDK requires the formal packaged candidate, static framework dependency and app-local .NET." />
   </Target>
   <PropertyGroup Condition="'$(SupervisorFunctionalTest)' == 'true'">
     <DefineConstants>$(DefineConstants);SUPERVISOR_FUNCTIONAL_TEST</DefineConstants>
@@ -117,11 +117,14 @@
     <AssemblyMetadata Include="TouchToys.SupervisorFunctionalTest" Value="true" />
   </ItemGroup>
   <Target Name="ValidateSupervisorFunctionalTest" BeforeTargets="PrepareForBuild" Condition="'$(SupervisorFunctionalTest)' == 'true'">
-    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(EnableUIAccess)' != 'true' Or '$(HybridAcceptanceOnly)' == 'true'" Text="Functional supervisor test requires the full UIAccess host." />
+    <Error Condition="'$(FormalHybrid)' != 'true' Or '$(HybridAcceptanceOnly)' == 'true'" Text="Functional supervisor test requires the formal host." />
+  </Target>
+  <Target Name="RejectPrivilegedHostBuild" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(EnableUIAccess)' == 'true'" Text="UIAccess host builds have been removed." />
   </Target>
   <Target Name="ValidateFormalHybrid" BeforeTargets="PrepareForBuild" Condition="'$(FormalHybrid)' == 'true'">
     <Error Condition="'$(HybridAcceptanceOnly)' == 'true' Or '$(OriginalPanelAcceptance)' == 'true' Or '$(GameInputEventAcceptance)' == 'true'" Text="Formal hybrid cannot include any acceptance-only build flavor." />
-    <Error Condition="'$(EnableUIAccess)' != 'true' Or '$(NativeBridgePath)' == '' Or '$(NativeGlassBridgePath)' == ''" Text="Formal hybrid requires UIAccess and both explicit architecture-matched native DLL paths." />
+    <Error Condition="'$(NativeBridgePath)' == '' Or '$(NativeGlassBridgePath)' == ''" Text="Formal hybrid requires both explicit architecture-matched native DLL paths." />
     <Error Condition="'$([System.IO.Path]::GetFileName($(NativeGlassBridgePath)))' != 'TouchToysPanelGlassBridge.dll'" Text="Formal hybrid requires the panel-only DLL, not the legacy role-preview bridge." />
   </Target>
   <PropertyGroup Condition="'$(HybridAcceptanceOnly)' == 'true' And '$(NativeGlassBridgePath)' != ''">
@@ -150,13 +153,6 @@
   </Target>
   <!-- Unpackaged WinUI's generated PRI/XBF are build outputs, but this SDK does not
        automatically include the project resources in a folder publish. -->
-  <!-- Keep merged manifests separate: SDK timestamp-only caching can otherwise reuse
-       the ordinary manifest when switching EnableUIAccess without a clean build. -->
-  <Target Name="SelectUIAccessMergedManifest" AfterTargets="GetNewAppManifestValues" Condition="'$(EnableUIAccess)' == 'true' And '$(WindowsAppSDKSelfContained)' == 'true'">
-    <ItemGroup><Manifest Remove="$(ApplicationManifest)" /></ItemGroup>
-    <PropertyGroup><ApplicationManifest>$(SelfContainedIntermediateOutputPath)Manifests\app.uiaccess.manifest</ApplicationManifest></PropertyGroup>
-    <ItemGroup><Manifest Include="$(ApplicationManifest)" /></ItemGroup>
-  </Target>
   <Target Name="IncludeWinUIProjectResourcesInPublish" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>
       <ResolvedFileToPublish Include="$(TargetDir)$(AssemblyName).pri" Condition="Exists('$(TargetDir)$(AssemblyName).pri')">

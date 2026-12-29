@@ -28,7 +28,7 @@ internal sealed class PhysicalKeyService : IDisposable
     [DllImport("user32",SetLastError=true)]private static extern bool RegisterHotKey(nint window,int id,uint modifiers,uint key);
     [DllImport("user32")]private static extern bool UnregisterHotKey(nint window,int id);
     private void StoreSettingsChanged(){if(store.ChangesInclude(SettingsChangeScope.PhysicalInput))SettingsChanged();}
-    private void SettingsChanged(){if(disposed)return;wantedPenGestures=TabletRuntime.Paused?0:store.Value.PhysicalKeys.Where(b=>b.Source=="PenTail"&&b.HasActiveAction).Aggregate(0,(mask,b)=>mask|(b.PenGesture=="Click"?1:b.PenGesture=="DoubleClick"?2:4));if(threadId!=0)PostThreadMessage(threadId,0x8021,0,0);}
+    private void SettingsChanged(){if(disposed)return;wantedPenGestures=TabletRuntime.InputPaused?0:store.Value.PhysicalKeys.Where(b=>b.Source=="PenTail"&&b.HasActiveAction).Aggregate(0,(mask,b)=>mask|(b.PenGesture=="Click"?1:b.PenGesture=="DoubleClick"?2:4));if(threadId!=0)PostThreadMessage(threadId,0x8021,0,0);}
     private void RefreshPenHotkeys(){
         int stamp=disposed?0:wantedPenGestures;if(stamp==penHotkeyStamp)return;penHotkeyStamp=stamp;
         ReleasePenHotkeys();bool conflict=penHotkeys.Count!=0;
@@ -76,7 +76,7 @@ internal sealed class PhysicalKeyService : IDisposable
         while (!disposed && (result=GetMessage(out var msg, 0, 0, 0)) > 0)
         {
             if(disposed)break;
-            if(msg.message==0x8022){RefreshMouseHook();continue;}if(msg.message==0x8021){if(TabletRuntime.Paused){down.Clear();fired.Clear();}RefreshPenHotkeys();RefreshMouseHook();continue;}if(msg.message==0x312&&penHotkeys.Contains((int)msg.wParam)){App.CurrentApp.TriggerGlobalPen((int)msg.wParam switch{0x83=>"Click",0x82=>"DoubleClick",_=>"LongPress"});continue;}
+            if(msg.message==0x8022){RefreshMouseHook();continue;}if(msg.message==0x8021){if(TabletRuntime.InputPaused){down.Clear();fired.Clear();}RefreshPenHotkeys();RefreshMouseHook();continue;}if(msg.message==0x312&&penHotkeys.Contains((int)msg.wParam)){App.CurrentApp.TriggerGlobalPen((int)msg.wParam switch{0x83=>"Click",0x82=>"DoubleClick",_=>"LongPress"});continue;}
             TranslateMessage(ref msg);
             DispatchMessage(ref msg);
         }
@@ -92,8 +92,8 @@ internal sealed class PhysicalKeyService : IDisposable
     private void ReleaseHook(ref nint value){if(value==0)return;if(UnhookWindowsHookEx(value))value=0;else releaseUnconfirmed=true;}
 
     [StructLayout(LayoutKind.Sequential)]private struct MouseInput{public Win32.POINT Point;public uint Data,Flags,Time;public nuint Extra;}
-    private nint MouseProcedure(int code,nuint message,nint data){try{if(code>=0&&!disposed&&!TabletRuntime.Paused){var info=Marshal.PtrToStructure<MouseInput>(data);if((info.Flags&1)==0&&(info.Extra&0xffffff00)!=0xff515700){int key=message switch{0x201 or 0x202=>0x201,0x204 or 0x205=>0x202,0x207 or 0x208=>0x203,0x20B or 0x20C=>(info.Data>>16)==1?0x05:0x06,_=>0};if(key!=0){bool pressed=message is 0x201 or 0x204 or 0x207 or 0x20B;if(pressed)down.Add(key);else down.Remove(key);if(pressed){if(recording is {} capture)capture(key);else Match();}else fired.RemoveWhere(b=>!b.Keys.All(down.Contains));}}}}catch(Exception error){Services.Diagnostics.Error(error,"PhysicalKeys.Mouse");}return Win32.CallNextHookEx(mouseHook,code,message,data);}
-    private void RefreshMouseHook(){bool needed=!disposed&&!TabletRuntime.Paused&&(recording!=null||store.Value.PhysicalKeys.Any(b=>b.Source is "Other" or "Keyboard"&&b.HasActiveAction&&b.Keys.Any(k=>k is 0x201 or 0x202 or 0x203 or 5 or 6)));if(needed&&mouseHook==0)mouseHook=SetWindowsHookEx(14,mouseCallback,Win32.GetModuleHandle(null),0);else if(!needed&&mouseHook!=0){ReleaseHook(ref mouseHook);}}
+    private nint MouseProcedure(int code,nuint message,nint data){try{if(code>=0&&!disposed&&!TabletRuntime.InputPaused){var info=Marshal.PtrToStructure<MouseInput>(data);if((info.Flags&1)==0&&(info.Extra&0xffffff00)!=0xff515700){int key=message switch{0x201 or 0x202=>0x201,0x204 or 0x205=>0x202,0x207 or 0x208=>0x203,0x20B or 0x20C=>(info.Data>>16)==1?0x05:0x06,_=>0};if(key!=0){bool pressed=message is 0x201 or 0x204 or 0x207 or 0x20B;if(pressed)down.Add(key);else down.Remove(key);if(pressed){if(recording is {} capture)capture(key);else Match();}else fired.RemoveWhere(b=>!b.Keys.All(down.Contains));}}}}catch(Exception error){Services.Diagnostics.Error(error,"PhysicalKeys.Mouse");}return Win32.CallNextHookEx(mouseHook,code,message,data);}
+    private void RefreshMouseHook(){bool needed=!disposed&&!TabletRuntime.InputPaused&&(recording!=null||store.Value.PhysicalKeys.Any(b=>b.Source is "Other" or "Keyboard"&&b.HasActiveAction&&b.Keys.Any(k=>k is 0x201 or 0x202 or 0x203 or 5 or 6)));if(needed&&mouseHook==0)mouseHook=SetWindowsHookEx(14,mouseCallback,Win32.GetModuleHandle(null),0);else if(!needed&&mouseHook!=0){ReleaseHook(ref mouseHook);}}
     private nint Procedure(int code, nuint wp, nint lp)
     {
         try
@@ -115,12 +115,12 @@ internal sealed class PhysicalKeyService : IDisposable
                         if(penDown&&wantedPenGestures!=0){string detail=$"Key={penKey:X}; Win={win}; Injected={(info.flags&0x10)!=0}; Wanted={wantedPenGestures}";ThreadPool.QueueUserWorkItem(_=>Services.Diagnostics.Event("PhysicalKeys.PenCandidate",detail));}
                         bool other=down.Contains(0x11)||down.Contains(0xA2)||down.Contains(0xA3)||down.Contains(0x12)||down.Contains(0xA4)||down.Contains(0xA5)||down.Contains(0x10)||down.Contains(0xA0)||down.Contains(0xA1);
                         if(!penDown&&penHookDown.Remove(penKey))return 1;
-                        if(penDown&&!TabletRuntime.Paused&&win&&!other&&(wantedPenGestures&bit)!=0){
+                        if(penDown&&!TabletRuntime.InputPaused&&win&&!other&&(wantedPenGestures&bit)!=0){
                             if(penHookDown.Add(penKey)){MaskPenWinRelease();App.CurrentApp.TriggerGlobalPen(penKey==0x83?"Click":penKey==0x82?"DoubleClick":"LongPress","KeyboardHook");}
                             return 1;
                         }
                     }
-                    if(TabletRuntime.Paused)return Win32.CallNextHookEx(0,code,wp,lp);
+                    if(TabletRuntime.InputPaused)return Win32.CallNextHookEx(0,code,wp,lp);
                     // Track injected Win state too, but never swallow unrelated Win input.
                     if(penKey is 0x5B or 0x5C){if(penDown)down.Add(penKey);else down.Remove(penKey);}
                     if((info.flags&0x10)!=0)return Win32.CallNextHookEx(0,code,wp,lp);

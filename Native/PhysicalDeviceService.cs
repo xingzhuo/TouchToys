@@ -80,7 +80,7 @@ internal sealed class PhysicalDeviceService:IDisposable
         if(disposed)return;
         bool xbox=App.CurrentApp.GamepadNavigationContext!=null||recording!=null||store.Value.PhysicalKeys.Any(b=>b.HasActiveXboxAction);
 
-        if(!xbox||DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract()){StopXbox();}
+        if(!xbox||DesktopVisibility.Locked||TabletRuntime.InputPaused||!InputDesktopState.CanInteract()){StopXbox();}
         else if(!eventFault&&controller==null&&!xinputActive){
             ResetXbox();
             if(!eventUnavailable){
@@ -124,7 +124,7 @@ internal sealed class PhysicalDeviceService:IDisposable
         });
     }
     void PenEvent(string gesture,string source="WinRT",long? capturedEpoch=null){if(disposed)return;long epoch=capturedEpoch??Volatile.Read(ref penEpoch);queue.TryEnqueue(()=>{
-        if(!PenCurrent(epoch)||DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract())return;
+        if(!PenCurrent(epoch)||DesktopVisibility.Locked||TabletRuntime.InputPaused||!InputDesktopState.CanInteract())return;
         long now=Environment.TickCount64;if(gesture==lastPenGesture&&source!=lastPenSource&&now-lastPenAt<300)return;lastPenGesture=gesture;lastPenSource=source;lastPenAt=now;
         Diagnostics.Event("PhysicalKeys.Pen","Event="+gesture+"; Source="+source);
         foreach(var binding in store.Value.PhysicalKeys.Where(b=>b.Source=="PenTail"&&b.HasActiveAction&&b.PenGesture==gesture).ToArray())App.CurrentApp.BeginPhysicalKey(binding.Action,binding.WheelConfirmWithA);
@@ -133,7 +133,7 @@ internal sealed class PhysicalDeviceService:IDisposable
         if(disposed||Volatile.Read(ref desktopResetQueued)!=0||(controller==null&&!xinputActive))return;
         try{
             var currentContext=App.CurrentApp.GamepadNavigationContext;if(!ReferenceEquals(currentContext,navigationContext)){navigationContext=currentContext;navigationOwner=-1;}
-            bool allowed=!DesktopVisibility.Locked&&!TabletRuntime.Paused&&InputDesktopState.CanInteract();
+            bool allowed=!DesktopVisibility.Locked&&!TabletRuntime.InputPaused&&InputDesktopState.CanInteract();
             if(!allowed){StopXbox();return;}
             bool anyConnected=false;
             long? deadline=null;

@@ -15,8 +15,7 @@ public partial class App {
   void Check(bool ok,string name){if(!ok)throw new InvalidOperationException(name);result.Add("PASS "+name);}
   try {
    await CheckInputDesktopPauseAsync(result);
-   await Task.Delay(100);touchGestures!.TopGesture-=HandleEdgeSwipe;
-   try{var guard=(nint)typeof(CaptionTouchGuard).GetField("handle",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(captionGuard)!;await touchGestures.CheckGuardRoutingAsync(guard,Ui.Handle(keeper),result);}finally{touchGestures.TopGesture+=HandleEdgeSwipe;}
+   await Task.Delay(100);
    using var hint=new RectangleHintWindow();var h=Ui.Handle(hint);var origin=new Win32.POINT(400,400);
    hint.Show(new(){Label="提示生命周期检查"},origin,0);await Task.Delay(320);
    Check(hint.IsShown&&IsWindowVisible(h),"hint initially visible");
@@ -49,7 +48,7 @@ public partial class App {
  private async Task CheckInputDesktopPauseAsync(System.Collections.Generic.List<string> results){
   const BindingFlags fields=BindingFlags.NonPublic|BindingFlags.Instance;
   var hook=typeof(MousePassthrough).GetField("hook",BindingFlags.NonPublic|BindingFlags.Static)!;
-  var paused=typeof(GlobalTouchGestures).GetField("desktopPaused",fields)!;
+
   bool global=store.Value.MultiTouch.Enabled,edge=store.Value.MultiTouch.EdgeEnabled;
   var panel=new Window{Content=new Grid()};Ui.ConfigureOverlay(panel);Ui.Present(panel);var oldAllowed=DesktopVisibility.AllowedWindow;DesktopVisibility.AllowedWindow=Ui.Handle(panel);
   void Check(bool ok,string label){if(!ok)throw new InvalidOperationException(label);results.Add("PASS "+label);}
@@ -58,12 +57,12 @@ public partial class App {
    InputDesktopState.TestAvailable=0;DesktopVisibility.CheckDesktop();await Task.Delay(230);
    Check(DesktopVisibility.Locked&&!DesktopVisibility.CanShow(Ui.Handle(panel))&&!IsWindowVisible(Ui.Handle(panel)),"UAC pause hides even the formerly allowed control panel");
    Check((nint)hook.GetValue(null)! == 0,"UAC pause unhooks mouse interception with gestures off");
-   Check((bool)paused.GetValue(touchGestures)!&&!touchGestures!.IsActive,"relay independently enters desktop pause");
+   Check(!edgeGesture!.IsPassiveInputEligible,"passive recognizer observes desktop pause");
    typeof(MousePassthrough).GetMethod("OnMouse",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[]{0,(nuint)0x201,(nint)0});
    Check(true,"blocked desktop hook bypasses input processing");
    Check(store.Value.MultiTouch.Enabled==global&&store.Value.MultiTouch.EdgeEnabled==edge,"desktop pause does not rewrite gesture switches");
    InputDesktopState.TestAvailable=1;DesktopVisibility.CheckDesktop();await Task.Delay(230);
-   Check(!DesktopVisibility.Locked&&!(bool)paused.GetValue(touchGestures)!,"relay observes return to normal desktop");
+   Check(!DesktopVisibility.Locked,"passive recognizer observes return to normal desktop");
    Check((nint)hook.GetValue(null)!!=0&&IsWindowVisible(Ui.Handle(panel)),"mouse hook and persistent window restored");
   }finally{InputDesktopState.TestAvailable=-1;DesktopVisibility.CheckDesktop();DesktopVisibility.AllowedWindow=oldAllowed;panel.Close();}
  }

@@ -63,10 +63,7 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel multiTouch => multiTouchBacking ??= new(){Spacing=16,Padding=new Thickness(0)};
     private StackPanel? edgesBacking;
     private StackPanel edges => edgesBacking ??= new(){Spacing=16,Padding=new Thickness(0)};
-    private StackPanel? compatibilityOptionsPanel,wideRangeOptionsPanel,automationBacking;
-    private ToggleSwitch? edgeCompatibilitySwitch;
-    private bool ForceEdgeCompatibility=>!backend.InputAccess||(store.Value.MultiTouch.Enabled&&store.Value.MultiTouch.GlobalCompatibilityMode);
-    private bool ShowEffectiveEdgeCompatibility=>ForceEdgeCompatibility||store.Value.MultiTouch.TransparentEdgeMode;
+    private StackPanel? compatibilityOptionsPanel,automationBacking;
     private StackPanel automation => automationBacking ??= new(){Spacing=16,Padding=new Thickness(28,0,28,28)};
     private StackPanel? arkBacking;
     private StackPanel ark => arkBacking ??= new(){Spacing=16,Padding=new Thickness(0)};
@@ -340,7 +337,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         if(gamepadSticky!=null)gamepadSticky.Child=null;
         compatibilityOptionsPanel?.Children.Clear();
         gamepadScroll=null;gamepadSticky=null;gamepadStickyName=null;gamepadStickyActions=null;
-        gamepadLayoutName=null;gamepadLayoutPicker=null;compatibilityOptionsPanel=null;wideRangeOptionsPanel=null;edgeCompatibilitySwitch=null;automationBacking=null;
+        gamepadLayoutName=null;gamepadLayoutPicker=null;compatibilityOptionsPanel=null;automationBacking=null;
         gamepadPageBacking=null;physicalKeysBacking=null;appearanceBacking=null;floatingBacking=null;
         gesturesBacking=null;multiTouchBacking=null;edgesBacking=null;arkBacking=null;
         dialStyleBacking=null;dialToolsBacking=null;bubbleTabsBacking=null;
@@ -495,7 +492,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         transfer.Children.Add(transferButtons);transfer.Children.Add(transferStatus);
         basic.Children.Add(Ui.Button("退出应用", exit));
         var startup = new ToggleSwitch { Header = TouchAssistant.Services.Localization.T("开机自启动"), IsOn = backend.RuntimeAvailable&&StartupRegistration.Enabled,IsEnabled=backend.RuntimeAvailable };
-        BindSwitch(startup,()=>backend.RuntimeAvailable&&StartupRegistration.Enabled,async v=>{if(!backend.RuntimeAvailable)return;try{await StartupRegistration.SetEnabledAsync(v);}catch(Exception error){if(!Ui.HostExitStarted){backend.Report(error.Message);startup.IsOn=StartupRegistration.Enabled;}}},true); basic.Children.Add(Ui.Card(startup));
+        var startupBinding=new StartupToggleBinding(startup,()=>backend.RuntimeAvailable&&StartupRegistration.Enabled,StartupRegistration.SetEnabledAsync,()=>!closed&&backend.RuntimeAvailable&&!Ui.HostExitStarted,backend.Report,()=>syncingSwitches); RegisterSwitchReadback(startup,startupBinding.Read,true); basic.Children.Add(Ui.Card(startup));
         var guard = new ToggleSwitch { Header = TouchAssistant.Services.Localization.T("最大化窗口右上角防误触"), IsOn = store.Value.CloseGuardEnabled, OnContent = TouchAssistant.Services.Localization.T("仅屏蔽关闭按钮的触摸操作"), OffContent = TouchAssistant.Services.Localization.T("关闭") };
         BindSwitch(guard,()=>store.Value.CloseGuardEnabled,v=>store.Value.CloseGuardEnabled=v,true); basic.Children.Add(Ui.Card(guard));
         if(backend is not StartupSettingsBackend)
@@ -563,7 +560,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     private FrameworkElement UpdatesPage()
     {
         var page=new Grid();page.RowDefinitions.Add(new(){Height=GridLength.Auto});page.RowDefinitions.Add(new());
-        var header=new StackPanel{Spacing=8,Margin=new Thickness(28,0,28,16)};header.Children.Add(Ui.Text($"TouchToys V{AppVersion.Display}",18));page.Children.Add(header);if(StoreUpdates.Available){var status=Ui.Description("");Button? check=null;check=Ui.Button("检查更新",async()=>{check!.IsEnabled=false;status.Text=TouchAssistant.Services.Localization.T("正在检查更新…");try{var update=await StoreUpdates.CheckAsync(this);if(!Ui.HostExitStarted)status.Text=Localization.T(update);}finally{if(!Ui.HostExitStarted)check.IsEnabled=true;}});header.Children.Add(check);header.Children.Add(status);}
+        var header=new StackPanel{Spacing=8,Margin=new Thickness(28,0,28,16)};header.Children.Add(Ui.Text($"TouchToys V{AppVersion.Display}",18));page.Children.Add(header);if(StoreUpdates.Available){var status=Ui.Description("");Button? check=null;check=Ui.Button("检查更新",async()=>{check!.IsEnabled=false;status.Text=TouchAssistant.Services.Localization.T("正在检查更新…");try{var update=await StoreUpdates.CheckAsync(this);if(!Ui.HostExitStarted)status.Text=Localization.T(update);}finally{if(!Ui.HostExitStarted)check.IsEnabled=true;}});header.Children.Add(check);header.Children.Add(status);}else header.Children.Add(GithubUpdateControls());
         var document=DocumentPage("CHANGELOG.md");Grid.SetRow(document,1);page.Children.Add(document);return page;
     }
     private FrameworkElement DocumentPage(string file)
@@ -715,8 +712,13 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     }
     private void BindSwitch(ToggleSwitch control,Func<bool> read,Action<bool> write,bool basicBinding=false)
     {
-        if(control.ReadLocalValue(ToggleSwitch.OnContentProperty)==DependencyProperty.UnsetValue)control.OnContent=Localization.T("开");if(control.ReadLocalValue(ToggleSwitch.OffContentProperty)==DependencyProperty.UnsetValue)control.OffContent=Localization.T("关");var reference=new WeakReference<ToggleSwitch>(control);switchBindings.Add(reference);switchReaders.Add(control,read);if(basicBinding)basicSwitchBindings.Add(reference);
+        RegisterSwitchReadback(control,read,basicBinding);
         control.Toggled+=(_,_)=>{if(Ui.HostExitStarted||syncingSwitches||!switchReaders.TryGetValue(control,out _)||control.IsOn==read())return;write(control.IsOn);store.Save();};
+    }
+    private void RegisterSwitchReadback(ToggleSwitch control,Func<bool> read,bool basicBinding)
+    {
+        if(control.ReadLocalValue(ToggleSwitch.OnContentProperty)==DependencyProperty.UnsetValue)control.OnContent=Localization.T("开");if(control.ReadLocalValue(ToggleSwitch.OffContentProperty)==DependencyProperty.UnsetValue)control.OffContent=Localization.T("关");var reference=new WeakReference<ToggleSwitch>(control);switchBindings.Add(reference);switchReaders.Add(control,read);if(basicBinding)basicSwitchBindings.Add(reference);
+
     }
     private void SettingsSaved()
     {
@@ -759,8 +761,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     {
         if(closed)return;
         if(!DispatcherQueue.HasThreadAccess){DispatcherQueue.TryEnqueue(SyncSwitches);return;}
-        if(edgeCompatibilitySwitch!=null)edgeCompatibilitySwitch.IsEnabled=!ForceEdgeCompatibility;
-        if(compatibilityOptionsPanel!=null)SetCompatibilityOptionsVisible(compatibilityOptionsPanel,ShowEffectiveEdgeCompatibility);
+        if(compatibilityOptionsPanel!=null)SetCompatibilityOptionsVisible(compatibilityOptionsPanel,true);
         syncingSwitches=true;
         try{for(int i=switchBindings.Count-1;i>=0;i--){var binding=switchBindings[i];if(!binding.TryGetTarget(out var control)||!switchReaders.TryGetValue(control,out var read)){switchBindings.RemoveAt(i);continue;}bool value=read();if(control.IsOn!=value)control.IsOn=value;}}
         finally{syncingSwitches=false;}
@@ -1247,14 +1248,14 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
             return finalSize;
         }
     }
-    internal sealed record EdgeProbeKey(int WindowWidth,double TabsWidth,double Scale,double TextScale,bool HighContrast,ElementTheme Theme,string Language,string Culture,bool InputAccess,string ConfigHash);
+    internal sealed record EdgeProbeKey(int WindowWidth,double TabsWidth,double Scale,double TextScale,bool HighContrast,ElementTheme Theme,string Language,string Culture,string ConfigHash);
     internal EdgeProbeKey CaptureEdgeProbeKey(){
         ShowPageForCapture(4,0);
         ((FrameworkElement)Content).UpdateLayout();
         var tabs=(SettingsTabs)CurrentPage!;
         var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(store.Value);
         return new(AppWindow.Size.Width,tabs.ActualWidth,tabs.XamlRoot.RasterizationScale,new Windows.UI.ViewManagement.UISettings().TextScaleFactor,new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast,tabs.ActualTheme,store.Value.Language,
-            System.Globalization.CultureInfo.CurrentUICulture.Name,backend.InputAccess,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
+            System.Globalization.CultureInfo.CurrentUICulture.Name,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
     }
     internal (ScrollViewer View,ItemsRepeater? Repeater,int Count,bool Hit) PrepareCachedEdgeProbe(EdgeProbeKey key,double[] heights){
         var actual=CaptureEdgeProbeKey();
@@ -1542,13 +1543,7 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         int generation=++gestureEditorGeneration;
         multiTouch.Children.Clear();var options=EditedGestures;var expansion=gestureExpansion.GetOrCreateValue(options);gestureProfileHost.Content=ProfilePicker(false);
         multiTouch.Children.Add(SettingToggle("启用全局手势",()=>store.Value.MultiTouch.Enabled,v=>store.Value.MultiTouch.Enabled=v));
-        bool forcedCompatibility=backend.RuntimeAvailable&&!backend.InputAccess;
-        var globalCompatibility=new ToggleSwitch{Header=Localization.T("兼容模式"),IsEnabled=!forcedCompatibility,
-            IsOn=store.Value.MultiTouch.GlobalCompatibilityMode||forcedCompatibility};
-        BindSwitch(globalCompatibility,()=>store.Value.MultiTouch.GlobalCompatibilityMode||forcedCompatibility,
-            value=>store.Value.MultiTouch.GlobalCompatibilityMode=value);
-        multiTouch.Children.Add(Ui.Card(globalCompatibility));
-        multiTouch.Children.Add(Ui.Description("不支持 UIAccess 时自动使用。兼容模式只识别手势，前台应用仍会收到触摸；边缘手势也会使用兼容触发。",12));
+        multiTouch.Children.Add(Ui.Description("只识别手势，前台应用仍会收到触摸。",12));
         AddSlider("匹配严格度（30 宽松 — 90 严格）",options.MatchStrictness,90,1,"",v=>options.MatchStrictness=v,30,multiTouch);
         AddSlider("最大手指间距（任意两指起点）",options.MaxSpacing,3000,1,"DIP",v=>options.MaxSpacing=v,40,multiTouch);
         multiTouch.Children.Add(SettingToggle("长按松手执行",()=>options.HoldOnRelease,v=>options.HoldOnRelease=v));
@@ -1635,14 +1630,11 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
         Descendants<TextBlock>(edges).Single(t=>t.Text=="全面屏指示器").StartBringIntoView(new BringIntoViewOptions{AnimationDesired=false});
         await System.Threading.Tasks.Task.Delay(150);
     }
-    // The compatibility surface is hidden on UIAccess-capable hosts unless
-    // explicitly enabled. Build its controls only when the existing policy
-    // requires it to be shown; preserve realized controls for later toggles.
+    // Always keep the compatibility appearance controls available.
     private void SetCompatibilityOptionsVisible(StackPanel compatibilityOptions,bool visible)
     {
         if(visible&&compatibilityOptions.Children.Count==0)BuildCompatibilityOptions(compatibilityOptions);
         compatibilityOptions.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
-        if(ReferenceEquals(compatibilityOptions,compatibilityOptionsPanel)&&wideRangeOptionsPanel!=null)wideRangeOptionsPanel.Visibility=visible?Visibility.Collapsed:Visibility.Visible;
     }
     private void BuildCompatibilityOptions(StackPanel compatibilityOptions)
     {
@@ -1695,22 +1687,15 @@ void ShellThemeChanged(FrameworkElement sender,object args){ThemeTitle();Refresh
     {
         edges.Children.Clear();
         var compatibilityOptions=new StackPanel{Spacing=8,Visibility=Visibility.Collapsed};
-        var compatSwitch=new ToggleSwitch{Header=Localization.T("兼容模式"),IsOn=ShowEffectiveEdgeCompatibility,IsEnabled=!ForceEdgeCompatibility};
-        BindSwitch(compatSwitch,()=>ShowEffectiveEdgeCompatibility,v=>{if(!ForceEdgeCompatibility)store.Value.MultiTouch.TransparentEdgeMode=v;});
-        edgeCompatibilitySwitch=compatSwitch;
-        edges.Children.Add(Ui.Card(compatSwitch));
         compatibilityOptionsPanel=compatibilityOptions;
         edges.Children.Add(compatibilityOptions);
-        SetCompatibilityOptionsVisible(compatibilityOptions,ShowEffectiveEdgeCompatibility);
-        edges.Children.Add(Ui.Description("不支持UIACCESS时自动使用兼容模式，使用透明触发条触发。",12));
+        SetCompatibilityOptionsVisible(compatibilityOptions,true);
+        edges.Children.Add(Ui.Description("使用透明触发条触发屏幕边缘手势。",12));
         edges.Children.Add(SettingToggle("启用顶部屏幕边缘手势",()=>store.Value.IsEdgeGroupEnabled(1,4),v=>store.Value.SetEdgeGroupEnabled(v,1,4)));
         edges.Children.Add(Ui.Description("屏幕顶部边缘手势如影响标题栏拖动，可尝试先横向拖动。",12));
         edges.Children.Add(SettingToggle("启用底部屏幕边缘手势",()=>store.Value.IsEdgeGroupEnabled(2),v=>{store.Value.SetEdgeGroupEnabled(v,2);}));
         edges.Children.Add(SettingToggle("显示全面屏指示器",()=>store.Value.ShowBottomIndicator,v=>{store.Value.ShowBottomIndicator=v;store.Save();}));
-        wideRangeOptionsPanel=new StackPanel{Spacing=6,Visibility=ShowEffectiveEdgeCompatibility?Visibility.Collapsed:Visibility.Visible};
-        wideRangeOptionsPanel.Children.Add(SettingToggle("扩大触发范围",()=>store.Value.MultiTouch.EdgeCompatibilityMode,v=>store.Value.MultiTouch.EdgeCompatibilityMode=v));
-        wideRangeOptionsPanel.Children.Add(Ui.Description("仅扩大顶部触发范围，底部范围保持不变。",12));
-        edges.Children.Add(wideRangeOptionsPanel);
+
 #if DEBUG
         if(edgeFactoryProbe)return;
 #endif

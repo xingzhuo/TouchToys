@@ -62,7 +62,7 @@ internal sealed class CaptionTouchGuard : IDisposable
     private void Hide(){CancelMouse();DesktopVisibility.ForgetWindow(handle);target=0;if(Win32.IsWindowVisible(handle))Win32.ShowWindow(handle,0);}
     private void Update(){
         if(disposed||handle==0)return;
-        if(!store.Value.CloseGuardEnabled||DesktopVisibility.Locked||TabletRuntime.Paused){geometrySubscription?.Dispose();geometrySubscription=null;Hide();return;}
+        if(!store.Value.CloseGuardEnabled||DesktopVisibility.Locked||TabletRuntime.InputPaused){geometrySubscription?.Dispose();geometrySubscription=null;Hide();return;}
         geometrySubscription??=WindowChangeEvents.Subscribe(WindowChangeEvents.Change.Geometry,Update);var foreground=Win32.GetForegroundWindow();
         if(!TryCloseBounds(foreground,out var rect)){Hide();return;}
         bool moved=target!=foreground||rect.Left!=closeBounds.Left||rect.Top!=closeBounds.Top||rect.Right!=closeBounds.Right||rect.Bottom!=closeBounds.Bottom;
@@ -78,7 +78,7 @@ internal sealed class CaptionTouchGuard : IDisposable
         if(disposed)return Win32.DefWindowProc(h,message,w,l);
         if(message is 0x7e or 0x1a or 0x2e0)Update();
         if(message==0x240){TouchMessages.Read(w,l,(_,_,_)=>{});return 0;}
-        if(DesktopVisibility.Locked||TabletRuntime.Paused||!store.Value.CloseGuardEnabled){CancelMouse();return Win32.DefWindowProc(h,message,w,l);}
+        if(DesktopVisibility.Locked||TabletRuntime.InputPaused||!store.Value.CloseGuardEnabled){CancelMouse();return Win32.DefWindowProc(h,message,w,l);}
         if(message==0x21)return 3;
         if(message==0x20){Win32.SetCursor(Win32.ArrowCursor);return 1;}
         if(message is 0x245 or 0x246 or 0x247 or 0x24c){

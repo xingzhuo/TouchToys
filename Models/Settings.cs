@@ -315,7 +315,7 @@ public sealed class Settings
     public static string NormalizeColor(string? value, string fallback) => value?.Length == 7 && value[0] == '#' && int.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _) ? value.ToUpperInvariant() : fallback;
     private static void NormalizeMultiTouch(MultiTouchSettings options)
     {
-        options.MatchStrictness=Clamp(options.MatchStrictness,30,90,60);if(options.GestureSchema<1){options.EdgeEnabled=options.EdgeEnabled||options.Enabled;options.GestureSchema=1;}options.MaxSpacing=Clamp(options.MaxSpacing,40,3000,800);options.HoldSeconds=Clamp(options.HoldSeconds,.1,3,.2);
+        options.MatchStrictness=Clamp(options.MatchStrictness,30,90,60);if(options.GestureSchema<1){if(!options.EdgeEnabledWasSet)options.EdgeEnabled=options.EdgeEnabled||options.Enabled;options.GestureSchema=1;}options.MaxSpacing=Clamp(options.MaxSpacing,40,3000,800);options.HoldSeconds=Clamp(options.HoldSeconds,.1,3,.2);
         options.Bindings??=new();options.Bindings.RemoveAll(b=>b==null||b.Fingers<1||b.Fingers>GestureSettingsDefaults.MaxTouchContacts||!MultiTouchSettings.Allowed(b.Fingers,b.Gesture));
         var unique=new HashSet<string>();options.Bindings.RemoveAll(b=>b.Gesture!="Custom"&&!unique.Add($"{b.Fingers}:{b.Gesture}"));
         foreach(var binding in options.Bindings){binding.Points??=new();binding.Points=binding.Points.FindAll(p=>double.IsFinite(p.X)&&double.IsFinite(p.Y));if(binding.Points.Count>512)binding.Points=binding.Points.GetRange(0,512);binding.Paths??=new();binding.Paths=binding.Paths.FindAll(p=>p!=null&&p.Count>0).GetRange(0,Math.Min(5,binding.Paths.FindAll(p=>p!=null&&p.Count>0).Count));foreach(var stroke in binding.Paths){stroke.RemoveAll(p=>p==null||!double.IsFinite(p.X)||!double.IsFinite(p.Y));if(stroke.Count>512)stroke.RemoveRange(512,stroke.Count-512);}binding.Action??=new();NormalizeAction(binding.Action);}
@@ -699,10 +699,15 @@ public sealed class MultiTouchSettings
     public bool Enabled {get;set;}
     public bool HoldOnRelease {get;set;}=true;
     public int GestureSchema {get;set;}
-    public bool EdgeEnabled {get;set;}
+    private bool edgeEnabled;
+    internal bool EdgeEnabledWasSet {get;private set;}
+    public bool EdgeEnabled {get=>edgeEnabled;set{edgeEnabled=value;EdgeEnabledWasSet=true;}}
     public bool EdgeCompatibilityMode {get;set;}=true;
-    public bool TransparentEdgeMode {get;set;}
-    public bool GlobalCompatibilityMode {get;set;}
+    // Legacy JSON keys remain readable/writable for migration. This release
+    // has only the compatibility recognizer and transparent edge-strip path.
+    // An imported false value must not select the removed privileged relay.
+    public bool TransparentEdgeMode {get=>true;set{}}
+    public bool GlobalCompatibilityMode {get=>true;set{}}
     public static bool Allowed(int fingers,string kind)=>Array.Exists(Gestures,g=>g==kind)&&(fingers!=1||kind is "Hold" or "Custom");
     public double MatchStrictness {get;set;}=60;
     public double MaxSpacing {get;set;}=800;

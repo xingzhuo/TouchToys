@@ -33,7 +33,7 @@ internal sealed class TabletButtonService : IDisposable
     internal double Progress {get;private set;}internal string Status {get;private set;}="未连接";
     internal string SuppressionStatus {get;private set;}="";
     internal bool SavedVolumeSuppressionPending=>lease==null&&store.Value.TabletButtons.VolumeMode is "Block" or "Power";
-    internal bool CanEnableSavedVolumeSuppression=>SavedVolumeSuppressionPending&&Connected&&!Busy&&!TabletRuntime.Paused&&!string.IsNullOrEmpty(store.Value.TabletButtons.VolumeDevice);
+    internal bool CanEnableSavedVolumeSuppression=>SavedVolumeSuppressionPending&&Connected&&!Busy&&!TabletRuntime.InputPaused&&!string.IsNullOrEmpty(store.Value.TabletButtons.VolumeDevice);
     internal string[] Inputs {get;private set;}=Array.Empty<string>();internal VolumeCandidate[] Volumes {get;private set;}=Array.Empty<VolumeCandidate>();
     internal event Action? Changed;
     internal TabletButtonService(SettingsStore settings){store=settings;queue=DispatcherQueue.GetForCurrentThread();timer=new OverlayTimer(queue);timer.Interval=TimeSpan.FromMilliseconds(35);timer.Tick+=(_,_)=>Tick();store.Changed+=SettingsChanged;TabletRuntime.Changed+=PostureChanged;RestartReader();}
@@ -48,11 +48,11 @@ internal sealed class TabletButtonService : IDisposable
     // click, suppression heartbeat, or explicit audio-restore sampling needs it.
     void RefreshTimer(){
         if(disposed||exitDraining)return;
-        bool needed=Core.TabletButtonGestures.NeedsTimer(Connected,TabletRuntime.Paused,gestures.HasPendingFlush,lease!=null,store.Value.TabletButtons.VolumeMode=="Restore");
+        bool needed=Core.TabletButtonGestures.NeedsTimer(Connected,TabletRuntime.InputPaused,gestures.HasPendingFlush,lease!=null,store.Value.TabletButtons.VolumeMode=="Restore");
         if(needed&&!timer.IsRunning)timer.Start();
         else if(!needed&&timer.IsRunning)timer.Stop();
     }
-    void RestartReader(bool manual=false){if(disposed||exitDraining)return;bool allowed=retry.TryBegin(manual,TabletRuntime.Paused);powerSequence=false;powerSince=0;stamp=store.Value.TabletButtons.InputPath;var prior=readerTask;var retired=readerCancel;readerCancel=null;
+    void RestartReader(bool manual=false){if(disposed||exitDraining)return;bool allowed=retry.TryBegin(manual,TabletRuntime.InputPaused);powerSequence=false;powerSince=0;stamp=store.Value.TabletButtons.InputPath;var prior=readerTask;var retired=readerCancel;readerCancel=null;
         if(retired!=null){
             retired.Cancel();
             if(prior==null)retired.Dispose();
@@ -60,7 +60,7 @@ internal sealed class TabletButtonService : IDisposable
         }
         int generation=++readerGeneration;Connected=false;if(lease==null)timer.Stop();mask=0;powerSequence=false;gestures.Reset();
         lease?.Update(false);
-        if(TabletRuntime.Paused){if(Verifying)CancelVerification();SetStatus("Paused by tablet mode");return;}
+        if(TabletRuntime.InputPaused){if(Verifying)CancelVerification();SetStatus("Paused by tablet mode");return;}
         if(!allowed){SetStatus(retry.Failure!);return;}
         readerCancel=new();var token=readerCancel.Token;
         gestures.Update(0,Environment.TickCount64);SetStatus("正在连接机身按键");string preferred=stamp;
@@ -93,16 +93,16 @@ internal sealed class TabletButtonService : IDisposable
         });
     }
     void OnReport(int value,long tick){
-        if(DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract()){mask=0;gestures.Reset();lease?.Update(false);RefreshTimer();return;}
+        if(DesktopVisibility.Locked||TabletRuntime.InputPaused||!InputDesktopState.CanInteract()){mask=0;gestures.Reset();lease?.Update(false);RefreshTimer();return;}
         int prior=mask;mask=value;seen|=value;if(Verifying&&seen==7)verificationDone?.TrySetResult(true);
         if((mask&1)!=0&&(prior&1)==0){powerSince=tick;powerTimedOut=false;powerSequence=true;}if(mask==0){powerTimedOut=false;powerSequence=false;}
         if(store.Value.TabletButtons.VolumeMode=="Restore")TrackAudio(prior,mask);
         foreach(int gesture in gestures.Update(mask,tick))Emit(gesture);
         UpdateLease();RefreshTimer();if(adapting)Progress=80+SeenButtons*6; if(adapting||prior!=mask)Changed?.Invoke();
     }
-    void Emit(int index){if(adapting||disposed||exitDraining||DesktopVisibility.Locked||TabletRuntime.Paused||!InputDesktopState.CanInteract())return;if(store.Value.TabletButtons.Actions.TryGetValue(index.ToString(),out var action)&&action.Enabled&&action.Kind!=ActionKind.None)App.CurrentApp.BeginPhysicalKey(action);}
-    void Tick(){if(disposed||exitDraining)return;if(TabletRuntime.Paused){UpdateLease();RefreshTimer();return;}foreach(int gesture in gestures.Flush(Environment.TickCount64))Emit(gesture);UpdateLease();SampleAudio();RefreshTimer();}
-    void UpdateLease(){if(lease==null)return;if(changingMode){lease.Update(false);return;}bool secure=DesktopVisibility.Locked||TabletRuntime.Paused||!Connected;if(Environment.TickCount64-powerSince>=10000&&mask!=0)powerTimedOut=true;
+    void Emit(int index){if(adapting||disposed||exitDraining||DesktopVisibility.Locked||TabletRuntime.InputPaused||!InputDesktopState.CanInteract())return;if(store.Value.TabletButtons.Actions.TryGetValue(index.ToString(),out var action)&&action.Enabled&&action.Kind!=ActionKind.None)App.CurrentApp.BeginPhysicalKey(action);}
+    void Tick(){if(disposed||exitDraining)return;if(TabletRuntime.InputPaused){UpdateLease();RefreshTimer();return;}foreach(int gesture in gestures.Flush(Environment.TickCount64))Emit(gesture);UpdateLease();SampleAudio();RefreshTimer();}
+    void UpdateLease(){if(lease==null)return;if(changingMode){lease.Update(false);return;}bool secure=DesktopVisibility.Locked||TabletRuntime.InputPaused||!Connected;if(Environment.TickCount64-powerSince>=10000&&mask!=0)powerTimedOut=true;
         bool block=!secure&&(store.Value.TabletButtons.VolumeMode=="Block"||(store.Value.TabletButtons.VolumeMode=="Power"&&!powerTimedOut&&(mask&1)!=0));
         // Keep a power chord paused until every chassis button is released.
         if(!secure&&store.Value.TabletButtons.VolumeMode=="Power"&&!powerTimedOut&&mask!=0&&powerSequence&&Environment.TickCount64-powerSince<10000)block=true;
@@ -170,7 +170,7 @@ internal sealed class TabletButtonService : IDisposable
     }finally{if(generation==verificationGeneration){verificationDone=null;adapting=false;Verifying=false;gestures.Reset();Changed?.Invoke();}}}
     internal async Task SetMode(string mode,bool userRequestedElevation=false){if(Busy||disposed||exitDraining)return;if(mode is not ("None" or "Block" or "Power" or "Restore"))return;
         // A saved preference is not permission to elevate on every Host wake.
-        if(mode is ("Block" or "Power")&&(!userRequestedElevation||TabletRuntime.Paused))return;using var activity=operations.Enter();if(activity==null)return;changingMode=true;Changed?.Invoke();try{
+        if(mode is ("Block" or "Power")&&(!userRequestedElevation||TabletRuntime.InputPaused))return;using var activity=operations.Enter();if(activity==null)return;changingMode=true;Changed?.Invoke();try{
         if(lease!=null){await lease.Stop();lease=null;}if(exitDraining||disposed)return;
         if(savedAudio is {} priorAudio){savedAudio=null;await RestoreAudio(priorAudio);}if(exitDraining||disposed)return;
         if(mode is "Block" or "Power"){

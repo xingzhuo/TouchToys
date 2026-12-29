@@ -190,8 +190,8 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
             SupervisorTestTrace(L"core-active-without-host");
             return OriginalActivationResult::FallbackResidentApproved;
         }
-        if(wake&&status==CoreControlStatus::Dormant){
-            const auto request=wake==2?CoreControlCommand::WakeResidentSettings:CoreControlCommand::WakeResident;
+        if(ShouldWakeDormantCore(wake,true)&&status==CoreControlStatus::Dormant){
+            const auto request=wake==4?CoreControlCommand::WakeResidentUrl:CoreControlCommand::WakeResidentSettings;
             if(RequestCoreControl(core,request,SupervisorRole::Host,SupervisorRole::Core)==CoreControlStatus::ExitRequested)
                 return OriginalActivationResult::LaunchRequested;
             SupervisorTestTrace(L"core-wake-request-failed",static_cast<DWORD>(status));
@@ -228,8 +228,8 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
         touchtoys::input::TabletTrustHandle child(pi.hProcess),thread(pi.hThread);
         const auto ready=WaitForCoreReady(core,child.h);
         if(CoreStartupReady(ready)){
-            if(ready==CoreControlStatus::Dormant&&wake){
-                const auto request=wake==2?CoreControlCommand::WakeResidentSettings:CoreControlCommand::WakeResident;
+            if(ready==CoreControlStatus::Dormant&&ShouldWakeDormantCore(wake,false)){
+                const auto request=wake==4?CoreControlCommand::WakeResidentUrl:CoreControlCommand::WakeResidentSettings;
                 if(RequestCoreControl(core,request,SupervisorRole::Host,SupervisorRole::Core)==CoreControlStatus::ExitRequested){
                     SupervisorTestTrace(L"core-cold-wake-requested",static_cast<DWORD>(ready));
                     return OriginalActivationResult::LaunchRequested;
@@ -256,7 +256,7 @@ extern "C" __declspec(dllexport) int WINAPI TT_OriginalHostActivateV1() noexcept
 }
 extern "C" __declspec(dllexport) int WINAPI TT_OriginalHostActivateV2(int wake) noexcept{
     try{
-        if(wake<0||wake>3)return static_cast<int>(OriginalActivationResult::Rejected);
+        if(wake<0||wake>4)return static_cast<int>(OriginalActivationResult::Rejected);
         return static_cast<int>(RouteOriginalActivation(wake));
     }catch(...){return static_cast<int>(OriginalActivationResult::Rejected);}
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources targetOsVersion="10.0.0" majorVersion="1">
+  <!-- Preserve compiled app and WinUI resources in one Store resource map. -->
+  <index root="\" startIndexAt="TouchToys.pri">
+    <default><qualifier name="Language" value="zh-CN" /></default>
+    <indexer-config type="PRI" />
+  </index>
+  <index root="\" startIndexAt="shell-icons.resfiles">
+    <default><qualifier name="Language" value="zh-CN" /><qualifier name="Scale" value="100" /></default>
+    <indexer-config type="resfiles" qualifierDelimiter="." />
+  </index>
+</resources>

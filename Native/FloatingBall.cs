@@ -268,7 +268,7 @@ internal sealed class FloatingBall : IDisposable
 #else
             // Do not paint/show a disabled ball just to hide it in App startup.
             // Keep geometry, binding icons and external wheel behavior ready.
-            hidden=!store.Value.BallEnabled||TabletRuntime.Paused;
+            hidden=!TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled)||TabletRuntime.Paused;
             visibility=visibilityTarget=hidden?0:1;
 #if DEBUG
             StartupProbe("before settings preparation");
@@ -560,9 +560,9 @@ internal sealed class FloatingBall : IDisposable
     {
         if(disposed)return;DisableGamepadCenter();animation.Stop();centerHint?.Hide();
 #if HYBRID_ACCEPTANCE_ONLY
-        visible &= presentationOnly||(store.Value.BallEnabled&&!TabletRuntime.Paused&&!DesktopVisibility.Locked);
+        visible &= presentationOnly||(TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled)&&!TabletRuntime.Paused&&!DesktopVisibility.Locked);
 #else
-        visible &= (store.Value.BallEnabled&&!TabletRuntime.Paused&&!DesktopVisibility.Locked);
+        visible &= (TabletRuntime.FeatureEnabled("BallToggle",store.Value.BallEnabled)&&!TabletRuntime.Paused&&!DesktopVisibility.Locked);
 #endif
          visibilityCompletion?.TrySetCanceled(); visibilityCompletion = null;
         RestoreWheelAnchor();bool entering=visible&&hidden;visibilityTarget = visible ? 1 : 0; hidden = !visible;
@@ -683,7 +683,7 @@ internal sealed class FloatingBall : IDisposable
         if (!pressed) return;
         if (moving)
         {
-            if(appearance.ShakeToClose&&shake.Add(p.X/Win32.Scale(p),p.Y/Win32.Scale(p),Environment.TickCount64)){Cancel();store.Value.BallEnabled=false;store.Save();return;}
+            if(appearance.ShakeToClose&&shake.Add(p.X/Win32.Scale(p),p.Y/Win32.Scale(p),Environment.TickCount64)){Cancel();if(TabletRuntime.CloseDemandOverlay("BallToggle")){SetVisible(false);return;}store.Value.BallEnabled=false;store.Save();return;}
             double elapsed = Math.Max(.008, (Stopwatch.GetTimestamp() - lastTime) / (double)Stopwatch.Frequency);
             int dx = p.X - last.X, dy = p.Y - last.Y;
             vx = .45 * vx + .55 * dx / elapsed; vy = .45 * vy + .55 * dy / elapsed;

@@ -15,6 +15,10 @@
 #include <utility>
 #include <algorithm>
 #include <cstdio>
+#include <roapi.h>
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Data.Xml.Dom.h>
+#include <winrt/Windows.UI.Notifications.h>
 namespace {
 using namespace touchtoys::app;
 using touchtoys::input::TabletTrustHandle;
@@ -67,7 +71,7 @@ public:
     }
     ~DormantRestartRegistration(){Disarm();}
 };
-enum class ProbeResult:int { Clean=0, Rejected=2, LaunchFailed=3, Unconfirmed=4, SwitchToResident=5, SwitchToResidentSettings=6, SwitchToTabletResident=7, SwitchToManualResident=8, SwitchToManualResidentSettings=9, ResumeTabletObserver=10, ResumeTabletObserverAfterFailure=11 };
+enum class ProbeResult:int { Clean=0, Rejected=2, LaunchFailed=3, Unconfirmed=4, SwitchToResident=5, SwitchToResidentSettings=6, SwitchToTabletResident=7, SwitchToManualResident=8, SwitchToManualResidentSettings=9, ResumeTabletObserver=10, ResumeTabletObserverAfterFailure=11, SwitchToColdTabletResident=12, SwitchToUrlResident=13 };
 struct Observation {
     unsigned postureMessages{},sessionMessages{};
     DevicePosture posture=DevicePosture::Unknown;
@@ -76,7 +80,7 @@ struct Observation {
     NOTIFYICONDATAW tray{};
     UINT taskbarCreated{};
     HICON trayIcon{};
-    bool trayAdded{},trayV4{},minimalCoreNotificationPending{};
+    bool trayAdded{},trayV4{};
     static constexpr UINT TrayMessage=WM_APP+1;
     static constexpr UINT SessionRevalidateTimer=WM_APP+0x31;
     bool RefreshTrayIcon(){
@@ -106,20 +110,40 @@ struct Observation {
         wcscpy_s(tray.szTip,L"TouchToys");
         trayAdded=Shell_NotifyIconW(NIM_ADD,&tray)!=FALSE;
         if(trayAdded){tray.uVersion=NOTIFYICON_VERSION_4;trayV4=Shell_NotifyIconW(NIM_SETVERSION,&tray)!=FALSE;}
-        if(trayAdded&&minimalCoreNotificationPending)NotifyMinimalCoreMode();
         return trayAdded;
     }
     void NotifyMinimalCoreMode() noexcept{
-        minimalCoreNotificationPending=true;
-        if(!trayAdded)return;
-        auto notification=tray;
-        notification.uFlags=NIF_INFO;
-        const bool chinese=PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_CHINESE;
-        wcscpy_s(notification.szInfo,chinese?L"\u5DF2\u8FDB\u5165\u6781\u7B80\u6838\u5FC3\u6A21\u5F0F":L"Minimal Core mode activated");
-        wcscpy_s(notification.szInfoTitle,L"TouchToys");
-        notification.dwInfoFlags=NIIF_INFO;
-        notification.uTimeout=4000;
-        if(Shell_NotifyIconW(NIM_MODIFY,&notification))minimalCoreNotificationPending=false;
+        if(!SessionUnlocked()){CoreSupervisorTrace(L"mode-notification-session-locked");return;}
+        DesktopGate desktop;if(!desktop.CanInteract()){CoreSupervisorTrace(L"mode-notification-desktop-unavailable");return;}
+        const auto initialized=RoInitialize(RO_INIT_MULTITHREADED);
+        if(FAILED(initialized)&&initialized!=RPC_E_CHANGED_MODE){
+            CoreSupervisorTrace(L"mode-notification-apartment-failed",static_cast<DWORD>(initialized));return;
+        }
+        struct ApartmentScope{bool owned;~ApartmentScope(){if(owned)RoUninitialize();}} apartment{SUCCEEDED(initialized)};
+        try{
+            using namespace winrt::Windows::UI::Notifications;
+            // Attribute the notification to the visible TouchToys App entry,
+            // not the hidden Core App entry. Derive the registered package family.
+            const auto family=winrt::Windows::ApplicationModel::Package::Current().Id().FamilyName();
+            const auto notifier=ToastNotificationManager::CreateToastNotifier(
+                winrt::hstring(std::wstring(family)+L"!App"));
+            const auto setting=notifier.Setting();
+            if(setting!=NotificationSetting::Enabled){
+                CoreSupervisorTrace(L"mode-notification-os-disabled",static_cast<DWORD>(setting));return;
+            }
+            winrt::Windows::Data::Xml::Dom::XmlDocument xml;
+            xml.LoadXml(L"<toast><visual><binding template='ToastGeneric'><text/></binding></visual></toast>");
+            const bool chinese=PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_CHINESE;
+            xml.GetElementsByTagName(L"text").Item(0).AppendChild(xml.CreateTextNode(
+                chinese?L"\u5DF2\u8FDB\u5165\u6781\u7B80\u6838\u5FC3\u6A21\u5F0F":L"Minimal Core mode activated"));
+            ToastNotification toast(xml);
+            toast.Tag(L"mode-minimal");
+            toast.Group(L"TouchToys");
+            notifier.Show(toast);
+            CoreSupervisorTrace(L"mode-notification-sent");
+        }catch(const winrt::hresult_error& error){
+            CoreSupervisorTrace(L"mode-notification-failed",static_cast<DWORD>(error.code().value));
+        }catch(...){CoreSupervisorTrace(L"mode-notification-unknown-failure");}
     }
     bool RemoveTray() noexcept{
         if(!trayAdded)return true;
@@ -189,8 +213,8 @@ struct Observation {
                 if(!GetWindowThreadProcessId(sender,&senderPid)||
                    !CoreControlPeer(sender,self->controlPeer,SupervisorRole::Core,SupervisorRole::Host)||
                    !self->controlPipe.Consume(senderPid,*command))return 0;
-                if(*command==CoreControlCommand::WakeResident||*command==CoreControlCommand::WakeResidentSettings){
-                    if(!self->RequestWake(*command==CoreControlCommand::WakeResidentSettings?2:1))return 0;
+                if(*command==CoreControlCommand::WakeResident||*command==CoreControlCommand::WakeResidentSettings||*command==CoreControlCommand::WakeResidentUrl){
+                    if(!self->RequestWake(*command==CoreControlCommand::WakeResidentUrl?3:*command==CoreControlCommand::WakeResidentSettings?2:1))return 0;
                     return static_cast<LRESULT>(CoreControlStatus::ExitRequested);
                 }
                 if(*command==CoreControlCommand::RequestStandby)return 0;
@@ -398,7 +422,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
         CoreSupervisorTrace(L"core-wer-restart-pending-exit");
         return ProbeResult::Unconfirmed;
     }
-    bool liveHandoffAccepted=false;
+    bool livePredecessorExited=false;
     if(handoff){
         SupervisorPendingExit journal(directory.parent_path()/L"TouchToys.supervisor-pending-exit.v1");
         if(!journal.ClearForStart())return ProbeResult::Unconfirmed;
@@ -427,7 +451,11 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
                 // A dead but unconfirmed feature host leaves evidence for the next
                 // exclusive feature admission; Core itself can observe posture.
                 if(clean&&!journal.CompleteAcceptedExit())return ProbeResult::Unconfirmed;
-                liveHandoffAccepted=clean;
+                // A live authenticated predecessor has exited. This is
+                // not feature-cleanup proof: the admitted dormant observer
+                // can exist while unconfirmed cleanup stays journaled.
+                livePredecessorExited=true;
+                CoreSupervisorTrace(L"mode-notification-predecessor-exited",clean?1u:0u);
                 break;
             }
             // Only the trusted parent may explicitly cancel BEFORE cleanup;
@@ -454,17 +482,21 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
         DesktopGate desktop;
         if(!validSetting(setting)||watch.Changed()||!window.Safe()||window.observation.sessionPaused||!SessionUnlocked()||
             !desktop.CanInteract()||!DesktopGate::ProcessReleaseConfirmed())return ProbeResult::Unconfirmed;
-        return switchTo(window.observation.wakeRequested==2?ProbeResult::SwitchToManualResidentSettings:ProbeResult::SwitchToManualResident);
+        return switchTo(window.observation.wakeRequested==3?ProbeResult::SwitchToUrlResident:window.observation.wakeRequested==2?ProbeResult::SwitchToManualResidentSettings:ProbeResult::SwitchToManualResident);
     };
     if(!window.observation.controlPipe.Open(CoreControlPipeName()))return ProbeResult::Rejected;
     // Explorer may not be ready yet; TaskbarCreated re-registers the icon.
     window.observation.AddTray(window.hwnd);
     auto notifyMinimalCore=[&]{
-        // Announce only a live, clean transfer after this observer is ready.
-        // Do not announce a cold boot/retry; a later posture observer must not repeat it.
-        if(!std::exchange(liveHandoffAccepted,false)||!ReadModeSwitchNotifications(directory/L"settings.json"))return;
+        // Announce only actual dormant admission after a live trusted
+        // transfer. Cold boot/retry stays silent. Do not require cleanup
+        // proof, which continues to govern feature admission independently.
+        if(!livePredecessorExited)return;
+        if(!ConsumeDormantModeNotice(livePredecessorExited,ReadModeSwitchNotifications(directory/L"settings.json"))){
+            CoreSupervisorTrace(L"mode-notification-preference-off-or-unavailable");return;
+        }
+        CoreSupervisorTrace(L"mode-notification-dormant-admitted",static_cast<DWORD>(posture));
         window.observation.NotifyMinimalCoreMode();
-        CoreSupervisorTrace(L"mode-notification",static_cast<DWORD>(posture));
     };
     if(manualStandby){
         window.observation.manualStandby=true;
@@ -529,6 +561,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
     // automatic retry cycle or during an in-flight parent/child handshake.
     if(posture==DevicePosture::Laptop)restart.Arm(false,recoveryInterlock.ClearForStart(),suppressAutomaticStart);
     if(posture==DevicePosture::Laptop)notifyMinimalCore();
+    bool observedLaptop=posture==DevicePosture::Laptop;
     auto postureMessages=window.observation.postureMessages;
     bool dormantModeChanged=false,dormantWriteFault=false;
     bool lastSessionReady=false;
@@ -537,6 +570,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
         if(supervisor.ExplicitExitRequested())window.observation.close=window.observation.explicitStop=true;
         window.observation.controlStatus=CoreStatus(supervisor.Phase(),window.observation.close);
         window.Pump();
+        if(window.observation.posture==DevicePosture::Laptop)observedLaptop=true;
         if(!window.Safe()||window.observation.wakeRequested||window.observation.disableRequested)restart.Disarm();
         if(std::exchange(window.observation.disableRequested,false)){
             auto safe=[&]{touchtoys::input::DesktopGate desktop;return window.Safe()&&!window.observation.sessionPaused&&SessionUnlocked()&&desktop.CanInteract()&&DesktopGate::ProcessReleaseConfirmed()&&ReadDevicePosture()==DevicePosture::Laptop&&
@@ -590,7 +624,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
             if(!DesktopGate::ProcessReleaseConfirmed()||!window.Safe()||
                 watch.Refresh()!=CoreTabletSetting::Enabled||watch.Changed())return ProbeResult::Unconfirmed;
             CoreSupervisorTrace(L"feature-start-requested",static_cast<DWORD>(ReadDevicePosture()));
-            return switchTo(ProbeResult::SwitchToTabletResident);
+            return switchTo(observedLaptop?ProbeResult::SwitchToTabletResident:ProbeResult::SwitchToColdTabletResident);
         }
         if(supervisor.ExplicitExitRequested())window.observation.close=window.observation.explicitStop=true;
         window.observation.controlStatus=CoreStatus(supervisor.Phase(),window.observation.close);
@@ -612,7 +646,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
 }
 // The previous supervisor and child, writer, guards and protected-image
 // handles have left scope. Verify the fixed pair again before one handoff.
-int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=false,bool manualWake=false){
+int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=false,bool manualWake=false,bool coldTabletStart=false,bool urlWake=false){
     const auto handoffStarted=GetTickCount64();
     CoreSupervisorTrace(L"resident-handoff-begin",tabletResident?1u:0u);
     if(CoreFallbackHostRequested())return 0;
@@ -644,7 +678,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
     // Explicit tray/app requests retain a usable UI if the verified resident
     // cannot start. This route never takes input ownership or wakes Core again.
     auto showSettingsOnly=[&]{
-        if(!(openSettings||manualWake)||!SessionUnlocked()||!desktop.CanInteract())return;
+        if(!openSettings||!SessionUnlocked()||!desktop.CanInteract())return;
         PROCESS_INFORMATION pi{};
         if(RestrictedChild::StartVerifiedHostNoInherit(target,L"--settings-only",pi)){
             TabletTrustHandle process(pi.hProcess),thread(pi.hThread);
@@ -663,8 +697,8 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         return int(ProbeResult::ResumeTabletObserver);
     if(automaticTablet&&ReadDevicePosture()!=DevicePosture::Slate)return int(ProbeResult::ResumeTabletObserver);
     std::wstring arguments;
-    if(manualWake)arguments=L"--manual-wake";
-    else if(tabletResident)arguments=L"--entered-tablet-mode";
+    if(urlWake)arguments=L"--url-wake";else if(manualWake)arguments=L"--manual-wake";
+    else if(tabletResident)arguments=coldTabletStart?L"--cold-core-start":L"--entered-tablet-mode";
     if(openSettings){if(!arguments.empty())arguments+=L" ";arguments+=L"--settings";}
     // Reserve the Core guard during bootstrap. The successor obtains no
     // feature ownership until this exact process terminates with a clean ACK.
@@ -755,7 +789,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
         if(CoreFallbackHostRequested())return 0;
         if(!SessionUnlocked()||!desktop.CanInteract()||!DesktopGate::ProcessReleaseConfirmed()||
             ReadCoreTabletSetting(base/L"TouchAssistant"/L"settings.json")!=expectedSetting)return 4;
-        if(!CanUseOrdinaryResidentFallback(automaticTablet,manualWake,expectedSetting==CoreTabletSetting::Enabled)){
+        if(urlWake||!CanUseOrdinaryResidentFallback(automaticTablet,manualWake,expectedSetting==CoreTabletSetting::Enabled)){
             CoreSupervisorTrace(automaticTablet?L"resident-auto-wake-no-fallback":L"resident-manual-wake-exhausted");
             showSettingsOnly();
             return resumeObserver(true);
@@ -787,16 +821,17 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
 }
 int FinishCoreRun(ProbeResult result){
     for(;;){
-        bool openSettings=false,tabletResident=false,manualWake=false;
+        bool openSettings=false,tabletResident=false,manualWake=false,coldTabletStart=false,urlWake=false;
         switch(result){
         case ProbeResult::SwitchToResident:break;
         case ProbeResult::SwitchToResidentSettings:openSettings=true;break;
         case ProbeResult::SwitchToTabletResident:tabletResident=true;break;
-        case ProbeResult::SwitchToManualResident:manualWake=true;break;
+        case ProbeResult::SwitchToColdTabletResident:tabletResident=coldTabletStart=true;break;
+        case ProbeResult::SwitchToManualResident:manualWake=true;break; case ProbeResult::SwitchToUrlResident:manualWake=urlWake=true;break;
         case ProbeResult::SwitchToManualResidentSettings:manualWake=openSettings=true;break;
         default:return int(result);
         }
-        const auto handoff=LaunchResidentAfterModeExit(openSettings,tabletResident,manualWake);
+        const auto handoff=LaunchResidentAfterModeExit(openSettings,tabletResident,manualWake,coldTabletStart,urlWake);
         if(handoff!=int(ProbeResult::ResumeTabletObserver)&&handoff!=int(ProbeResult::ResumeTabletObserverAfterFailure))return handoff;
         const bool exhausted=handoff==int(ProbeResult::ResumeTabletObserverAfterFailure);
         // An explicit request must not immediately reissue itself on observer

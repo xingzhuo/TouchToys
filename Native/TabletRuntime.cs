@@ -17,6 +17,23 @@ internal static class TabletRuntime
     private static int wakePosture;
     internal static void BeginManualWake(){manualWake=true;wakePosture=TabletModePolicy.PostureKey(GetSystemMetrics(94),GetSystemMetrics(0x2003),platformRole);}
     internal static void EndManualWake(){manualWake=false;}
+    private static volatile bool onDemand; private static bool demandChanged;
+    private static volatile int features;
+    internal static bool OnDemand=>onDemand;
+    internal static bool InputPaused=>paused||onDemand;
+    private static int Mask(string command)=>command switch{"BallToggle"=>1,"ArkToggle"=>2,"Touchpad"=>4,"Gamepad"=>8,_=>0};
+    internal static bool FeatureEnabled(string command,bool configured)=>onDemand?(features&Mask(command))!=0:configured;
+    internal static bool AnyDemandOverlay=>features!=0;
+    internal static bool ToggleDemandOverlay(string command){
+        if(!onDemand||Mask(command)==0)return false;
+        features^=Mask(command);return true;
+    }
+    internal static bool CloseDemandOverlay(string command){
+        if(!onDemand)return false;
+        features&=~Mask(command);return true;
+    }
+    internal static void BeginDemand(){if(onDemand)return;onDemand=true;features=0;demandChanged=true;BeginManualWake();}
+    internal static void EndDemand(){if(onDemand)demandChanged=true;onDemand=false;features=0;EndManualWake();}
     internal static bool Paused=>paused;
     internal static bool WantsCore(bool tabletOnly)=>TabletModePolicy.Paused(tabletOnly,GetSystemMetrics(94),GetSystemMetrics(0x2003),platformRole);
     internal static event Action? Changed;
@@ -24,7 +41,7 @@ internal static class TabletRuntime
         int digitizer=GetSystemMetrics(94),slate=GetSystemMetrics(0x2003);
         if(manualWake&&!TabletModePolicy.RetainManualWake(tabletOnly,wakePosture,TabletModePolicy.PostureKey(digitizer,slate,platformRole)))manualWake=false;
         bool next=TabletModePolicy.Paused(tabletOnly&&!manualWake,digitizer,slate,platformRole);
-        if(paused==next)return;
+        bool visibilityChanged=demandChanged;demandChanged=false;if(paused==next&&!visibilityChanged)return;
         paused=next;
         Diagnostics.State("TabletRuntime",$"Paused={next}; Digitizer={digitizer}; Slate={slate}; PlatformRole={platformRole}");
         Changed?.Invoke();

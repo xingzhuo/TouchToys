@@ -11,6 +11,9 @@ internal sealed class HostExitEvidence
     internal HostExitEvidence(params string[] required){
         steps=required.ToDictionary(name=>name,_=>(bool?)null,StringComparer.Ordinal);
     }
+    // Foreground passive input is retired and confirmed in EdgeAppearance.
+    // There is no privileged relay to retire in a compatibility-only host.
+    internal static HostExitEvidence ForCompatibilityHost()=>new("Admissions","HostActions","ModalUi","QrCamera","InstalledApps","LauncherIcons","PhysicalKeys","PhysicalDevices","InputQueue","InputLanguage","InputDesktopHandles","PadCursor","MouseCapture","SideMouse","TabletButtons","Desktop","Foreground","MousePassthrough","OutsideMonitors","OverlayOrder","EdgeAppearance","NativeInput","System","Preview","Snapshot","Atrium","UrlBridge","Disposal","OwnedWindows","GraphicsRelease","Backdrops","SettingsWrites","Settings","Instance","LifecycleWaits","EdgeInputOwner","TaskbarRestore","SideEdgeRestore","RemainingExternalProof");
     internal void Record(string name,bool confirmed){
         if(!steps.TryGetValue(name,out var previous))throw new ArgumentException("Unknown exit step.",nameof(name));
         steps[name]=previous==false?false:confirmed;

@@ -453,7 +453,7 @@ internal sealed class ControlCenterWindow : Window
             for(int i=0;i<launchers.Count;i++)if(apps.ContainerFromIndex(i) is FrameworkElement container){var p=container.TransformToVisual(apps).TransformPoint(new());if(point.X>=p.X&&point.X<p.X+container.ActualWidth&&point.Y>=p.Y&&point.Y<p.Y+container.ActualHeight){int from=launchers.IndexOf(reorderItem);if(from>=0&&from!=i){launchers.Move(from,i);apps.SelectedItem=reorderItem;}break;}}
             e.Handled=true;
         }),true);
-        void FinishReorder(object sender,PointerRoutedEventArgs e){if(reorderPointer?.PointerId!=e.Pointer.PointerId)return;bool moved=reordering;reordering=false;reorderItem=null;reorderPointer=null;launcherPointer=null;apps.ReleasePointerCapture(e.Pointer);if(moved){DismissLauncherHint();SaveApps();e.Handled=true;}UpdateSelection();}
+        void FinishReorder(object sender,PointerRoutedEventArgs e){if(reorderPointer?.PointerId!=e.Pointer.PointerId)return;bool moved=reordering;reordering=false;reorderItem=null;reorderPointer=null;launcherPointer=null;if(moved){apps.ReleasePointerCapture(e.Pointer);DismissLauncherHint();SaveApps();e.Handled=true;}UpdateSelection();}
         apps.AddHandler(UIElement.PointerReleasedEvent,new PointerEventHandler(FinishReorder),true);
         apps.PointerCanceled+=FinishReorder;
         apps.PointerCaptureLost+=(_,e)=>{if(reordering){reorderDebug+=" lost;";FinishReorder(apps,e);}};

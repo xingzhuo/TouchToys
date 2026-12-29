@@ -45,6 +45,11 @@ inline CoreTabletSetting ReadCoreTabletSetting(const std::filesystem::path& file
 inline bool ReadModeSwitchNotifications(const std::filesystem::path& file)noexcept{
     return ReadCoreSettingSnapshot(file,ParseModeSwitchNotifications)==CoreTabletSetting::Enabled;
 }
+// Consumed only by the admitted Dormant observer. Preference off also
+// consumes it, so enabling notifications later cannot replay a transfer.
+inline bool ConsumeDormantModeNotice(bool& livePredecessorExited,bool enabled)noexcept{
+    return std::exchange(livePredecessorExited,false)&&enabled;
+}
 // Owner thread only. Two kernel directory-change handles, no worker, timer,
 // reload pipe, or directory creation. The caller waits alongside its HWND
 // and process events. Rearm BEFORE reading so replacements cannot be missed.

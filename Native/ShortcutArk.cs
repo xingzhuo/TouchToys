@@ -412,13 +412,13 @@ internal sealed class ShortcutArk : IDisposable
     private void RemoveWindow(nint h){rendered.Remove(h);if(passes.Remove(h,out var pass))pass.Dispose();OverlayOrder.Remove(h);Win32.DestroyWindow(h);windows.Remove(h);}
 #endif
     private void ClearWindows(){foreach(var h in new List<nint>(windows.Keys))RemoveWindow(h);}
-    private void Rebuild()
+    internal void RefreshDemandMode(){if(!disposed)Rebuild();} private void Rebuild()
     {
         if(disposed)return;ReleaseHeld();rendered.Clear();measured.Clear();
 #if HYBRID_ACCEPTANCE_ONLY
-        if(!presentationOnly&&!Options.ArkEnabled&&!preview){CancelInput();ClearWindows();main=0;foreach(var image in images.Values)image.Dispose();images.Clear();bubbleProgress.Clear();idle.Stop();animation.Stop();settingsStamp=Stamp();return;}
+        if(!presentationOnly&&!TabletRuntime.FeatureEnabled("ArkToggle",Options.ArkEnabled)&&!preview){CancelInput();ClearWindows();main=0;foreach(var image in images.Values)image.Dispose();images.Clear();bubbleProgress.Clear();idle.Stop();animation.Stop();settingsStamp=Stamp();return;}
 #else
-        if(!Options.ArkEnabled&&!preview){CancelInput();ClearWindows();main=0;foreach(var image in images.Values)image.Dispose();images.Clear();bubbleProgress.Clear();idle.Stop();animation.Stop();settingsStamp=Stamp();return;}
+        if(!TabletRuntime.FeatureEnabled("ArkToggle",Options.ArkEnabled)&&!preview){CancelInput();ClearWindows();main=0;foreach(var image in images.Values)image.Dispose();images.Clear();bubbleProgress.Clear();idle.Stop();animation.Stop();settingsStamp=Stamp();return;}
 #endif
         var work=Win32.Monitor(default).rcWork;double defaultScale=Win32.Scale(new(work.Left,work.Top));
         var next=new Win32.POINT(Options.ArkX??work.Left+(int)(200*defaultScale),Options.ArkY??work.Top+(int)(300*defaultScale));
@@ -469,7 +469,7 @@ internal sealed class ShortcutArk : IDisposable
         if(!dragging&&pressed==main&&!consumed&&!(Gestures.Drag.Enabled&&Gestures.Drag.Kind==ActionKind.BuiltIn&&Gestures.Drag.Command=="ArkMove")){consumed=true;hold.Stop();Run(Gestures.Drag);return;}
         if(consumed&&!dragging)return;
         dragging=true;consumed=true;hold.Stop();click.Stop();taps=0;
-        if(pressed==main){if(Options.ArkShakeToClose&&shake.Add(p.X/Win32.Scale(p),p.Y/Win32.Scale(p),Environment.TickCount64)){CancelInput();Options.ArkEnabled=false;store.Save();return;}long now=Environment.TickCount64;double dt=Math.Max(8,now-lastMoved);vx=.4*vx+.6*(p.X-lastPoint.X)/dt;vy=.4*vy+.6*(p.Y-lastPoint.Y)/dt;lastPoint=p;lastMoved=now;position=new(initial.X+dx,initial.Y+dy);animation.Start();}
+        if(pressed==main){if(Options.ArkShakeToClose&&shake.Add(p.X/Win32.Scale(p),p.Y/Win32.Scale(p),Environment.TickCount64)){CancelInput();if(TabletRuntime.CloseDemandOverlay("ArkToggle")){Rebuild();return;}Options.ArkEnabled=false;store.Save();return;}long now=Environment.TickCount64;double dt=Math.Max(8,now-lastMoved);vx=.4*vx+.6*(p.X-lastPoint.X)/dt;vy=.4*vy+.6*(p.Y-lastPoint.Y)/dt;lastPoint=p;lastMoved=now;position=new(initial.X+dx,initial.Y+dy);animation.Start();}
         else if(windows[pressed] is ArkBubble bubble){var next=SnapBubble(bubble,new Win32.POINT(initial.X+dx,initial.Y+dy));if(profile.Follow??true){bubble.X=(next.X-followX)/scale;bubble.Y=(next.Y-followY)/scale;}else{bubble.FixedX=next.X;bubble.FixedY=next.Y;}}DrawAll();
     }
     private void FlushClick()
@@ -568,9 +568,9 @@ internal sealed class ShortcutArk : IDisposable
         foreach(var (h,bubble) in windows)
         {
 #if HYBRID_ACCEPTANCE_ONLY
-            if((!presentationOnly&&!Options.ArkEnabled&&!preview)||(suppressed&&!preview)||(bubble!=null&&bubbleProgress.GetValueOrDefault(bubble)==0))
+            if((!presentationOnly&&!TabletRuntime.FeatureEnabled("ArkToggle",Options.ArkEnabled)&&!preview)||(suppressed&&!preview)||(bubble!=null&&bubbleProgress.GetValueOrDefault(bubble)==0))
 #else
-            if((!Options.ArkEnabled&&!preview)||(suppressed&&!preview)||(bubble!=null&&bubbleProgress.GetValueOrDefault(bubble)==0))
+            if((!TabletRuntime.FeatureEnabled("ArkToggle",Options.ArkEnabled)&&!preview)||(suppressed&&!preview)||(bubble!=null&&bubbleProgress.GetValueOrDefault(bubble)==0))
 #endif
             {
 #if HYBRID_ACCEPTANCE_ONLY

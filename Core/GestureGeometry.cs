@@ -38,6 +38,7 @@ public static class GestureGeometry
         => indicatorUp&&(!edgeBound||nearVisibleBar);
     // Only supported regions animate, each twice with a silent reset
     // between pulses; no hit-test window is ever moved by these pulses.
+    internal static bool ShowStartupTopHint(bool production,bool ordinaryStart,bool settingsOrProtocol)=>production&&ordinaryStart&&!settingsOrProtocol;
     internal static int EdgeHintMask(bool topLeft,bool topRight,bool bottom)
         => (topLeft?1<<4:0)|(topRight?1<<1:0)|(bottom?1<<2:0);
     internal static (double Motion,double Opacity,bool Complete) EdgeHintPulse(double elapsed)

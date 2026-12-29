@@ -51,13 +51,14 @@ internal static class OriginalHostArguments {
     internal const string Flag="--native-supervisor-original";
     internal const string DetachedFlag="--native-after-core";
     internal const string EnteredTabletModeFlag="--entered-tablet-mode";
+    internal const string ColdCoreStartFlag="--cold-core-start";
     internal static bool TryParseDetached(string[] args,out nint[] handles,out bool openSettings)=>TryParseDetached(args,out handles,out openSettings,out _);
     internal static bool TryParseDetached(string[] args,out nint[] handles,out bool openSettings,out bool manualWake){
         handles=Array.Empty<nint>();openSettings=false;manualWake=false;
         if(args.Length<5||args[0]!=DetachedFlag)return false;
         if(args[args.Length-1]=="--settings"){openSettings=true;args=args[..^1];}
-        if(args.Length>0&&args[args.Length-1]=="--manual-wake"){manualWake=true;args=args[..^1];}
-        else if(args.Length>0&&args[args.Length-1]==EnteredTabletModeFlag){args=args[..^1];}
+        if(args.Length>0&&(args[args.Length-1]=="--manual-wake"||args[args.Length-1]=="--url-wake")){manualWake=true;args=args[..^1];}
+        else if(args.Length>0&&(args[args.Length-1]==EnteredTabletModeFlag||args[args.Length-1]==ColdCoreStartFlag)){args=args[..^1];}
         if(args.Length==5){
             var distinct=new HashSet<ulong>();var result=new nint[4];
             ulong max=IntPtr.Size==8?ulong.MaxValue:uint.MaxValue;
@@ -84,15 +85,20 @@ internal static class OriginalHostArguments {
         if(args.Length==1)return (args[0]=="--settings"||IsStartup(args))&&uri==null||(validUri&&args[0]==uri);
         return args.Length==2&&args[0]=="--uri"&&validUri&&args[1]==uri;
     }
+    internal static bool PlainInteractiveLaunch(string[] args,string? uri,string? launchArguments,bool startupActivation)=>
+        !startupActivation&&args.Length==0&&uri==null&&string.IsNullOrWhiteSpace(launchArguments);
+    internal static bool InitialSettingsRequested(bool startupActivation,bool explicitSettings,bool detachedSettings)=>
+        !startupActivation&&(explicitSettings||detachedSettings);
+    internal static bool ForwardSettingsToExisting(bool startupActivation,bool plainInteractive,bool explicitSettings)=>
+        !startupActivation&&(plainInteractive||explicitSettings);
     internal static bool CanShowStartupAvailability(string[] args,string? startupUri,string? launchArguments,bool startupActivation) =>
         IsOrdinaryActivation(args,startupUri,launchArguments) &&
         ShouldOpenSettingsWhenCoreDormant(startupActivation,
             args.Length==1&&args[0]=="--settings"||startupUri=="touchtoys://native-settings",startupUri);
     internal static bool ShouldOpenSettingsWhenCoreDormant(bool startupActivation,bool settingsWake,string? startupUri){
-        // A plain interactive launch and an explicit Settings request (including
-        // the protocol URI) must remain usable without waking a tablet-only Core.
-        // Windows StartupTask / --startup stays silent in the background.
-        return !startupActivation&&(startupUri==null||settingsWake);
+        // Only explicitly requested Settings may appear without working input.
+        // Ordinary cold launch and Windows StartupTask remain background-only.
+        return !startupActivation&&settingsWake;
     }    internal const string DuplicateHandlesFlag="--native-duplicate-handles";
     private const uint ProcessDuplicateHandle=0x0040,ProcessQueryLimitedInformation=0x1000,Synchronize=0x00100000;
     private const uint DuplicateSameAccess=0x00000002;

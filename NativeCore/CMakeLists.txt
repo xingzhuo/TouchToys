@@ -65,8 +65,17 @@ if(TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER AND (NOT TOUCHTOYS_SUPERVISOR_UNPAC
     message(FATAL_ERROR "Local install signing is available only to the unpackaged functional pair")
 endif()
 option(TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE "Require signed exact original package for the opt-in local formal Host/Core distribution" OFF)
-if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE AND (TOUCHTOYS_SUPERVISOR_RELEASE_APPROVED OR TOUCHTOYS_SUPERVISOR_ISOLATED_ACCEPTANCE OR TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST OR TOUCHTOYS_SUPERVISOR_UNPACKAGED_FUNCTIONAL_TEST OR TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER OR TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL ""))
-    message(FATAL_ERROR "Formal original Core requires an explicit configured signer and exclusive packaged mode")
+option(TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER "Use the exact protected formal package's locally generated signer pin" OFF)
+if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER AND
+   (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE OR NOT TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL ""))
+    message(FATAL_ERROR "Formal local signing requires the formal packaged flavor and no compiled signer")
+endif()
+if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE AND
+   (TOUCHTOYS_SUPERVISOR_RELEASE_APPROVED OR TOUCHTOYS_SUPERVISOR_ISOLATED_ACCEPTANCE OR
+    TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST OR TOUCHTOYS_SUPERVISOR_UNPACKAGED_FUNCTIONAL_TEST OR
+    TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER OR
+    (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER AND TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL "")))
+    message(FATAL_ERROR "Formal original Core needs an explicit signer mode and exclusive packaged mode")
 endif()
 # Compile the published identity into the native peer checks; never read it from runtime metadata.
 set(store_identity "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/StoreIdentity.json")
@@ -171,7 +180,7 @@ add_executable(TouchToysCore WIN32 app/core_main.cpp)
 target_compile_definitions(TouchToysCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 target_compile_options(TouchToysCore PRIVATE /utf-8 /W4 /EHsc)
 target_include_directories(TouchToysCore PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(TouchToysCore PRIVATE user32 wtsapi32 advapi32 shell32 ole32 uuid wintrust crypt32 windowsapp)
+target_link_libraries(TouchToysCore PRIVATE user32 gdi32 wtsapi32 advapi32 shell32 ole32 uuid wintrust crypt32 windowsapp)
 # Only feature hosts request UIAccess; Core observes and routes without it.
 # Never elevate the child or impersonate a token to satisfy this check.
 if(TOUCHTOYS_SUPERVISOR_RELEASE_APPROVED OR TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST)
@@ -286,6 +295,13 @@ if(BUILD_TESTING)
     target_compile_options(SharedBackdropDeliveryTests PRIVATE /utf-8 /W4 /EHsc)
     add_test(NAME SharedBackdropDelivery COMMAND SharedBackdropDeliveryTests)
     set_tests_properties(SharedBackdropDelivery PROPERTIES TIMEOUT 20)
+    if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER)
+        add_executable(FormalLocalSignerTests app/formal_local_signer_tests.cpp)
+        target_compile_definitions(FormalLocalSignerTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+        target_compile_options(FormalLocalSignerTests PRIVATE /utf-8 /W4 /EHsc)
+        target_link_libraries(FormalLocalSignerTests PRIVATE advapi32 ole32 uuid shell32 wintrust crypt32)
+        add_test(NAME FormalLocalSigner COMMAND FormalLocalSignerTests)
+    endif()
     add_executable(TabletLeaseTests input/tablet_lease_tests.cpp)
     target_compile_definitions(TabletLeaseTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
     target_compile_options(TabletLeaseTests PRIVATE /utf-8 /W4 /EHsc)

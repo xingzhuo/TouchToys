@@ -34,8 +34,66 @@ inline bool SupervisorFunctionalTestImageLeaf(HANDLE process)noexcept{
     (void)process;return false;
 #endif
 }
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER
+inline std::optional<input::TabletSignerHash> ParseFormalLocalSignerPin(std::string_view bytes) noexcept {
+    if(bytes.size()!=64)return {};
+    std::array<wchar_t,64> pin{};
+    for(size_t i=0;i<bytes.size();++i){
+        const char ch=bytes[i];
+        if(!(ch>='0'&&ch<='9')&&!(ch>='A'&&ch<='F'))return {};
+        pin[i]=wchar_t(ch);
+    }
+    return input::ParseTabletSignerPin(std::wstring_view(pin.data(),pin.size()));
+}
+#endif
 inline std::optional<input::TabletSignerHash> LoadSupervisorSignerPin() noexcept {
-#if TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER
+    try {
+        using namespace input;
+        const auto process=GetCurrentProcess();
+        std::array<wchar_t,PACKAGE_FAMILY_NAME_MAX_LENGTH+1> family{};
+        UINT32 length=UINT32(family.size());
+        if(GetPackageFamilyName(process,&length,family.data())!=ERROR_SUCCESS||
+           std::wstring_view(family.data())!=FormalPackageFamily)return {};
+        UINT32 fullLength{};
+        if(GetPackageFullName(process,&fullLength,nullptr)!=ERROR_INSUFFICIENT_BUFFER||
+           fullLength<2||fullLength>PACKAGE_FULL_NAME_MAX_LENGTH+1)return {};
+        std::vector<wchar_t> full(fullLength);
+        if(GetPackageFullName(process,&fullLength,full.data())!=ERROR_SUCCESS||full.back()!=L'\0')return {};
+        UINT32 pathLength{};
+        if(GetPackagePathByFullName(full.data(),&pathLength,nullptr)!=ERROR_INSUFFICIENT_BUFFER||
+           pathLength<2||pathLength>32768)return {};
+        std::vector<wchar_t> packagePath(pathLength);
+        if(GetPackagePathByFullName(full.data(),&pathLength,packagePath.data())!=ERROR_SUCCESS||
+           packagePath.back()!=L'\0')return {};
+        std::wstring root(packagePath.data());
+        while(!root.empty()&&root.back()==L'\\')root.pop_back();
+        if(root.empty())return {};
+        // An exact registered role must be executing directly in this package.
+        // The file is never loaded from the working directory or app data.
+        std::wstring image(32768,L'\0');
+        DWORD imageLength=DWORD(image.size());
+        if(!QueryFullProcessImageNameW(process,0,image.data(),&imageLength)||
+           !imageLength||imageLength>=image.size())return {};
+        image.resize(imageLength);
+        if(!TabletPathEqual(image,root+L"\\TouchToys.exe")&&
+           !TabletPathEqual(image,root+L"\\TouchToysCore.exe"))return {};
+        const auto pinPath=root+L"\\local-signer.sha256";
+        // The pin lives inside the signed MSIX. Reject reparse points and aliases
+        // and require the same package location and no-write ACL as the images.
+        TabletTrustHandle file(CreateFileW(pinPath.c_str(),GENERIC_READ|READ_CONTROL,FILE_SHARE_READ,
+            nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+        BY_HANDLE_FILE_INFORMATION info{};
+        if(!file||!GetFileInformationByHandle(file.h,&info)||
+           (info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))||
+           info.nFileSizeHigh!=0||info.nFileSizeLow!=64||
+           !TabletPathEqual(TabletFinalPath(file.h),L"\\\\?\\"+pinPath)||
+           !TabletProtectedPath(file.h,process))return {};
+        std::array<char,64> bytes{};DWORD count{};
+        if(!ReadFile(file.h,bytes.data(),DWORD(bytes.size()),&count,nullptr)||count!=bytes.size())return {};
+        return ParseFormalLocalSignerPin(std::string_view(bytes.data(),bytes.size()));
+    }catch(...){return {};}
+#elif TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER
     try {
     // The installer writes this once into the protected, exact installation.
     // No fallback to the source-payload certificate or user-writable config.
@@ -162,7 +220,13 @@ enum class SupervisorRole { Core, Host };
 // UIAccess is optional for Host input features, never peer identity.
 // Core remains non-UIAccess; neither role may be elevated.
 inline constexpr bool SupervisorRoleTokenAllowed(SupervisorRole role,DWORD ui,bool elevated)noexcept{
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+    // Formal compatibility-only package: both roles must be ordinary tokens.
+    (void)role;
+    return !elevated&&ui==0u;
+#else
     return !elevated&&(ui==0u||(ui==1u&&role==SupervisorRole::Host));
+#endif
 }
 inline bool SupervisorRoleToken(HANDLE process,SupervisorRole role)noexcept{
     HANDLE raw{};if(!OpenProcessToken(process,TOKEN_QUERY,&raw))return false;
