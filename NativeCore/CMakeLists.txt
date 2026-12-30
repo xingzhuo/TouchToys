@@ -65,6 +65,7 @@ if(TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER AND (NOT TOUCHTOYS_SUPERVISOR_UNPAC
     message(FATAL_ERROR "Local install signing is available only to the unpackaged functional pair")
 endif()
 option(TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE "Require signed exact original package for the opt-in local formal Host/Core distribution" OFF)
+option(TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP "Protected ordinary desktop Host/Core distribution" OFF)
 option(TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER "Use the exact protected formal package's locally generated signer pin" OFF)
 if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER AND
    (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE OR NOT TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL ""))
@@ -74,7 +75,7 @@ if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE AND
    (TOUCHTOYS_SUPERVISOR_RELEASE_APPROVED OR TOUCHTOYS_SUPERVISOR_ISOLATED_ACCEPTANCE OR
     TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST OR TOUCHTOYS_SUPERVISOR_UNPACKAGED_FUNCTIONAL_TEST OR
     TOUCHTOYS_SUPERVISOR_LOCAL_INSTALL_SIGNER OR
-    (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER AND TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL "")))
+    (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER AND NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP AND TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL "")))
     message(FATAL_ERROR "Formal original Core needs an explicit signer mode and exclusive packaged mode")
 endif()
 # Compile the published identity into the native peer checks; never read it from runtime metadata.
@@ -82,6 +83,9 @@ set(store_identity "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/StoreIdentity.json"
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${store_identity}")
 file(READ "${store_identity}" store_identity_json)
 string(JSON formal_name GET "${store_identity_json}" Name)
+if(TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP AND (NOT TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE OR TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER OR NOT TOUCHTOYS_SUPERVISOR_SIGNER_SHA256 STREQUAL ""))
+  message(FATAL_ERROR "Desktop formal mode requires exclusive protected desktop authentication")
+endif()
 string(JSON formal_family GET "${store_identity_json}" PackageFamilyName)
 string(JSON formal_host_id GET "${store_identity_json}" AppId)
 string(JSON formal_core_id GET "${store_identity_json}" CoreAppId)

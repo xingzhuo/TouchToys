@@ -17,7 +17,13 @@ enum class DefaultRoute{Reject,Resident,TabletCore};
 // Stable ABI shared with the original WinUI bootstrap. LaunchRequested is not Ready.
 // FallbackResidentApproved permits the current trusted Host to run in full mode after
 // Core failure; the ordinary Host instance mutex still serializes all input ownership.
-enum class OriginalActivationResult:int { Legacy=0,LaunchRequested=1,ExistingResident=2,Dormant=3,Starting=4,Active=5,Stopping=6,Blocked=7,Rejected=8,ResidentApproved=9,RecoveryOnly=10,FallbackResidentApproved=11,StartupWait=12,OrdinaryResidentOnSettingsClose=13 };
+enum class OriginalActivationResult:int { Legacy=0,LaunchRequested=1,ExistingResident=2,Dormant=3,Starting=4,Active=5,Stopping=6,Blocked=7,Rejected=8,ResidentApproved=9,RecoveryOnly=10,FallbackResidentApproved=11,StartupWait=12,OrdinaryResidentOnSettingsClose=13,RecoveryResidentApproved=14 };
+// Recovery is performed only by the feature Host under its ordinary exclusive
+// admission. Avoid starting Core just to turn back into Host on a dirty cold start.
+constexpr OriginalActivationResult SelectColdRecoveryRoute(bool guardsAbsent,bool processesAbsent)noexcept{
+    using R=OriginalActivationResult;
+    return guardsAbsent&&processesAbsent?R::RecoveryResidentApproved:R::RecoveryOnly;
+}
 // A formal boot may stay in the regular Host without granting Core admission.
 // Existing owners and uncertain coordination cannot become a second resident.
 constexpr OriginalActivationResult ResolveFormalStartupHost(OriginalActivationResult route,bool ownersAbsent)noexcept{

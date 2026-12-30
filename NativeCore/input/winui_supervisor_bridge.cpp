@@ -14,10 +14,10 @@
 #include <cwchar>
 namespace {
 using namespace touchtoys::app;
-using touchtoys::input::TabletTrustedImage;
+using touchtoys::app::SupervisorTrustedImage;
 // Hold both protected image file handles through process teardown.
 struct VerifiedPair {
-    TabletTrustedImage core,host;
+    SupervisorTrustedImage core,host;
     VerifiedPair(const std::wstring& a,const std::wstring& b):core(a),host(b){}
 };
 std::unique_ptr<VerifiedPair> verified;
@@ -149,7 +149,7 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
         if(wake==3||supervisor==GuardPresence::Present)return OriginalActivationResult::RecoveryOnly;
         return untrustedFallback;
     }
-    touchtoys::input::TabletTrustedImage hostImage(host);
+    SupervisorTrustedImage hostImage(host);
     if(!hostImage.Verify(host,process,pin)){
         SupervisorTestTrace(L"host-image-untrusted");
         return wake==3?OriginalActivationResult::RecoveryOnly:untrustedFallback;
@@ -213,6 +213,23 @@ OriginalActivationResult RouteOriginalActivation(int wake=0,bool boot=false,bool
        ProbeGuard(L"Local\\TouchAssistant.3B00E537")!=GuardPresence::Absent){
         SupervisorTestTrace(L"guard-race");return OriginalActivationResult::FallbackResidentApproved;
     }
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+    // A stale restore ledger on a cold start must be recovered in this Host,
+    // not by spawning the transient Core -> Host chain. This selection occurs
+    // only after the signed-role, interactive desktop and anti-race checks.
+    PWSTR recoveryLocal{};
+    if(SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&recoveryLocal))){
+        std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> recoveryPath(recoveryLocal,CoTaskMemFree);
+        if(NeedsFeatureAdmissionRecovery(std::filesystem::path(recoveryLocal))){
+            const bool absent=ProbeGuard(L"Local\\TouchToys.DetachedResidentAdmission.v1")==GuardPresence::Absent&&
+                ProbeGuard(L"Local\\TouchToys.Core.Supervisor.v1")==GuardPresence::Absent&&
+                ProbeGuard(L"Local\\TouchAssistant.3B00E537")==GuardPresence::Absent;
+            const auto recovery=SelectColdRecoveryRoute(absent,RecoveryProcessesAbsent());
+            SupervisorTestTrace(L"cold-recovery-resident-route",static_cast<DWORD>(recovery));
+            return recovery;
+        }
+    }
+#endif
     const std::wstring arguments(TabletSupervisorFlag);
     for(unsigned attempt=0;attempt<SupervisorTiming::CoreColdStartAttempts;++attempt){
         PROCESS_INFORMATION pi{};

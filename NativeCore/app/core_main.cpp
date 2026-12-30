@@ -124,9 +124,13 @@ struct Observation {
             using namespace winrt::Windows::UI::Notifications;
             // Attribute the notification to the visible TouchToys App entry,
             // not the hidden Core App entry. Derive the registered package family.
+            #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
+            const auto notifier=ToastNotificationManager::CreateToastNotifier(L"TouchToys.Desktop");
+#else
             const auto family=winrt::Windows::ApplicationModel::Package::Current().Id().FamilyName();
             const auto notifier=ToastNotificationManager::CreateToastNotifier(
                 winrt::hstring(std::wstring(family)+L"!App"));
+#endif
             const auto setting=notifier.Setting();
             if(setting!=NotificationSetting::Enabled){
                 CoreSupervisorTrace(L"mode-notification-os-disabled",static_cast<DWORD>(setting));return;
@@ -326,7 +330,7 @@ ProbeResult TrustedProbe(){
     if(slash==self.npos)return ProbeResult::Rejected;
     const auto target=self.substr(0,slash)+L"\\"+std::wstring(FeatureImageName);
     if(!SupervisorPairPaths(self,target))return ProbeResult::Rejected;
-    touchtoys::input::TabletTrustedImage own(self),image(target);
+    SupervisorTrustedImage own(self),image(target);
     if(!own.Verify(self,GetCurrentProcess(),pin)||!image.Verify(target,GetCurrentProcess(),pin))return ProbeResult::Rejected;
     ObserverWindow window;
     if(!window.Safe()||!SessionUnlocked())return ProbeResult::Rejected;
@@ -375,7 +379,7 @@ ProbeResult SuperviseTablet(const LifecycleHandles* handoff=nullptr,bool manualS
     if(slash==self.npos)return ProbeResult::Rejected;
     const auto target=self.substr(0,slash)+L"\\"+std::wstring(SupervisorHostImage(SupervisorHostKind::OriginalHost));
     if(!SupervisorPairPaths(self,target,SupervisorHostKind::OriginalHost))return ProbeResult::Rejected;
-    touchtoys::input::TabletTrustedImage own(self),image(target);
+    SupervisorTrustedImage own(self),image(target);
     if(!own.Verify(self,GetCurrentProcess(),pin)||!image.Verify(target,GetCurrentProcess(),pin))return ProbeResult::Rejected;
     if(handoff&&(!handoff->Valid()||!OriginalHostRuntimeEnabled(handoff->owner)||!SameOwnerUserSession(handoff->owner)||!SupervisorRoleContext(handoff->owner,SupervisorRole::Core,SupervisorRole::Host)||
         !touchtoys::input::TabletPathEqual(SupervisorImagePath(handoff->owner),target)||
@@ -669,7 +673,7 @@ int LaunchResidentAfterModeExit(bool openSettings=false,bool tabletResident=fals
     if(slash==self.npos)return 4;
     const auto target=self.substr(0,slash)+L"\\"+std::wstring(SupervisorHostImage(SupervisorHostKind::OriginalHost));
     if(!SupervisorPairPaths(self,target,SupervisorHostKind::OriginalHost))return 4;
-    touchtoys::input::TabletTrustedImage own(self),image(target);
+    SupervisorTrustedImage own(self),image(target);
     if(!own.Verify(self,GetCurrentProcess(),pin)||!image.Verify(target,GetCurrentProcess(),pin))return 4;
     PWSTR local{};if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)))return 4;
     std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> path(local,CoTaskMemFree);
@@ -853,7 +857,7 @@ int ManualCoreActivation(){
     if(!pin||slash==self.npos||!desktop.CanInteract())return 2;
     const auto host=self.substr(0,slash)+L"\\"+std::wstring(SupervisorHostImage(SupervisorHostKind::OriginalHost));
     if(!SupervisorPairPaths(self,host,SupervisorHostKind::OriginalHost))return 2;
-    touchtoys::input::TabletTrustedImage own(self),image(host);
+    SupervisorTrustedImage own(self),image(host);
     if(!own.Verify(self,GetCurrentProcess(),pin)||!image.Verify(host,GetCurrentProcess(),pin))return 2;
     if(FindWindowW(L"TouchAssistant.Tray",L"TouchToys Tray")){
         // The signed host relay preserves UIPI: do not open a message filter.
@@ -877,7 +881,7 @@ int IsolatedOriginalLifecycle(bool ownerLoss=false){
     if(!pin||slash==self.npos)return 2;
     const auto target=self.substr(0,slash)+L"\\TouchToys.exe";
     if(!SupervisorPairPaths(self,target,SupervisorHostKind::OriginalHost))return 2;
-    TabletTrustedImage core(self),host(target);
+    SupervisorTrustedImage core(self),host(target);
     if(!core.Verify(self,GetCurrentProcess(),pin)||!host.Verify(target,GetCurrentProcess(),pin))return 2;
     // Independent generations, no force kill and no successor on missing ACK.
     for(unsigned i=0;i<3;++i){

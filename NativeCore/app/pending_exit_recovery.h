@@ -82,6 +82,16 @@ inline PendingRecovery InspectPendingRecord(const std::filesystem::path& marker,
     if(!SetFileInformationByHandle(file.h,FileRenameInfo,rename,static_cast<DWORD>(buffer.size())))return PendingRecovery::ArchiveFailed;
     return PendingRecovery::Recovered;
 }
+// Presence of known recovery artifacts selects a route, never clearance.
+// Unknown/malformed or inaccessible files still fail existing admission checks.
+inline bool NeedsFeatureAdmissionRecovery(const std::filesystem::path& base) noexcept {
+    try{
+        const auto marker=base/L"TouchToys.supervisor-pending-exit.v1";
+        const auto attrs=GetFileAttributesW(marker.c_str());
+        return attrs!=INVALID_FILE_ATTRIBUTES||GetLastError()!=ERROR_FILE_NOT_FOUND||
+            !ResidentRestoreJournalsClear(base/L"TouchAssistant");
+    }catch(...){return true;}
+}
 // Called only by the signed feature host AFTER its ordinary instance,
 // edge-owner and exclusive settings writer have been acquired, BEFORE
 // starting input services. Core never calls this function.

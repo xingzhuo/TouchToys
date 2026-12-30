@@ -52,9 +52,11 @@ int wmain(int argc,wchar_t** argv){
     const auto appDir=dir/L"TouchAssistant";
     std::filesystem::create_directory(appDir);
     const auto actualMarker=dir/L"TouchToys.supervisor-pending-exit.v1";
+    check(!NeedsFeatureAdmissionRecovery(dir),"clean cold startup stays ordinary route");
     check(RecoverAtFeatureAdmission(dir,false)==PendingRecovery::NoRecord,"clean admission without marker");
     const auto restore=appDir/L"taskbar-restore.txt";
     {std::ofstream f(restore);f<<"0";}
+    check(NeedsFeatureAdmissionRecovery(dir),"ordinary journal needs cold recovery route");
     check(RecoverAtFeatureAdmission(dir,false)==PendingRecovery::Ready,"ordinary crash journal discovered without handoff marker");
     check(RecoverAtFeatureAdmission(dir,true)==PendingRecovery::RestorePending,"unrestored ordinary journal blocks feature admission");
     {std::ofstream f(actualMarker,std::ios::binary);f<<fixture;}
@@ -63,6 +65,7 @@ int wmain(int argc,wchar_t** argv){
     std::filesystem::remove(restore);
     {std::ofstream f(appDir/L"side-edge-restore.json");f<<"{}";}
     check(RecoverAtFeatureAdmission(dir,true)==PendingRecovery::Recovered&&!std::filesystem::exists(actualMarker),"same-session feature admission archives after restore readback");
+    check(!NeedsFeatureAdmissionRecovery(dir),"verified empty side-edge ledger does not divert normal startup");
     check(RecoverAtFeatureAdmission(dir,true)==PendingRecovery::NoRecord,"repeated clean admission");
     {std::ofstream f(actualMarker,std::ios::binary);f<<"TouchToys supervised feature exit unconfirmed v1\n";}
     check(RecoverAtFeatureAdmission(dir,false)==PendingRecovery::Ready,"exact legacy v1 recognized under exclusive admission");

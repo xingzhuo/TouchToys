@@ -34,7 +34,7 @@ class RestrictedChild {
     Handle stop_{transportFault_},ready_{transportFault_},clean_{transportFault_},child_{transportFault_},exitRequest_{transportFault_};
     Handle peerStop_{transportFault_},peerReady_{transportFault_},peerClean_{transportFault_},peerOwner_{transportFault_},peerReservation_{transportFault_},peerExitRequest_{transportFault_};
     uint64_t created_{};
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
     Handle formalMapping_{transportFault_};
     bool StartFormalHostToCore(const std::wstring& image,std::wstring_view flag,
                                 Handle& stop,Handle& ready,Handle& clean,const std::array<HANDLE,4>& allowed){
@@ -72,7 +72,7 @@ public:
     // Core always runs without UIAccess; formal builds activate its packaged role.
     // No handles are inherited through this launch path.
     static bool StartVerifiedNonUiAccessNoInherit(const std::wstring& image,const std::wstring& arguments,PROCESS_INFORMATION& pi){
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
         return ActivateFormalRole(SupervisorRole::Core,arguments,image,0,pi);
 #endif
         pi={};
@@ -105,7 +105,7 @@ public:
     // Normal package activation or Shell open honors the installed Host manifest.
     // The Host may run with or without UIAccess.
     static bool StartVerifiedHostNoInherit(const std::wstring& image,const std::wstring& arguments,PROCESS_INFORMATION& pi){
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
         return ActivateFormalRole(SupervisorRole::Host,arguments,image,0,pi);
 #endif
         pi={};
@@ -177,7 +177,7 @@ private:
         const bool packaged=packageStatus==ERROR_INSUFFICIENT_BUFFER;
         if(!packaged&&packageStatus!=APPMODEL_ERROR_NO_PACKAGE)return false;
         bool useFormalHostBroker=false;
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
         if(!packaged)return false;
         if(flag==ResidentHandoffFlag||flag==ManualResidentHandoffFlag){
             if(!parentClean_||allowExitRequest||reservation||!suffix.empty())return false;
@@ -226,7 +226,7 @@ private:
             execute.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC;
             execute.lpVerb=L"open";execute.lpFile=image.c_str();execute.lpParameters=parameters.c_str();
             execute.lpDirectory=directory.c_str();execute.nShow=SW_SHOWNORMAL;
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
             if(useFormalHostBroker){
                 PROCESS_INFORMATION role{};
                 if(!ActivateFormalRole(SupervisorRole::Host,parameters,image,0,role))return false;
@@ -249,7 +249,7 @@ private:
     }
 public:
     bool ReleaseBootstrapHandles()noexcept{
-#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_CORE && !TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
         formalMapping_.Reset();
 #endif
         peerStop_.Reset();peerReady_.Reset();peerClean_.Reset();peerOwner_.Reset();peerReservation_.Reset();peerExitRequest_.Reset();return !transportFault_;}

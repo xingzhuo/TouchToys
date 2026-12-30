@@ -61,7 +61,7 @@ internal sealed class OriginalHostLifecycle {
         try{return (RecoveryResult)TT_RecoverResidentExitV1(complete?1:0);}
         catch(Exception error){Diagnostics.Error(error,"OriginalHost.Recovery");return RecoveryResult.ArchiveFailed;}
     }
-    internal enum ActivationResult { Legacy=0,LaunchRequested=1,ExistingResident=2,Dormant=3,Starting=4,Active=5,Stopping=6,Blocked=7,Rejected=8,ResidentApproved=9,RecoveryOnly=10,FallbackResidentApproved=11,StartupWait=12,OrdinaryResidentOnSettingsClose=13 }
+    internal enum ActivationResult { Legacy=0,LaunchRequested=1,ExistingResident=2,Dormant=3,Starting=4,Active=5,Stopping=6,Blocked=7,Rejected=8,ResidentApproved=9,RecoveryOnly=10,FallbackResidentApproved=11,StartupWait=12,OrdinaryResidentOnSettingsClose=13,RecoveryResidentApproved=14 }
     [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
     [DllImport("TouchToysWinUIBridge.dll",ExactSpelling=true)]
     private static extern int TT_OriginalHostActivateV1();
@@ -73,7 +73,7 @@ internal sealed class OriginalHostLifecycle {
 #if ORIGINAL_HOST_ROUTING
         try{
             int result=TT_OriginalHostActivateStartupV1(canPause?1:0,brokerBootHost?1:0);
-            return result is >=0 and <=(int)ActivationResult.OrdinaryResidentOnSettingsClose?(ActivationResult)result:ActivationResult.Rejected;
+            return result is >=0 and <=(int)ActivationResult.RecoveryResidentApproved?(ActivationResult)result:ActivationResult.Rejected;
         }catch(EntryPointNotFoundException){return ActivateOrdinary();}
         catch(Exception error){Diagnostics.Error(error,"OriginalHost.BootActivation");return ActivationResult.Rejected;}
 #else
@@ -93,7 +93,7 @@ internal sealed class OriginalHostLifecycle {
 #if ORIGINAL_HOST_ROUTING
         try{
             int result=wake==0?TT_OriginalHostActivateV1():TT_OriginalHostActivateV2(wake);
-            return result is >=0 and <=(int)ActivationResult.FallbackResidentApproved?(ActivationResult)result:ActivationResult.Rejected;
+            return (result is >=0 and <=(int)ActivationResult.FallbackResidentApproved||result==(int)ActivationResult.RecoveryResidentApproved)?(ActivationResult)result:ActivationResult.Rejected;
         }catch(Exception error){Diagnostics.Error(error,"OriginalHost.Activation");return ActivationResult.Rejected;}
 #else
         return ActivationResult.Legacy;

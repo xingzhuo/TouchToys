@@ -2,6 +2,7 @@
 #include "supervisor_lifecycle.h"
 #include "../input/tablet_binary_trust.h"
 #include "supervisor_signer_config.h"
+#include "formal_desktop_trust.h"
 #include <appmodel.h>
 namespace touchtoys::app {
 inline constexpr std::wstring_view TrustedSupervisorProbeFlag=L"--native-supervisor-trusted-probe";
@@ -47,6 +48,9 @@ inline std::optional<input::TabletSignerHash> ParseFormalLocalSignerPin(std::str
 }
 #endif
 inline std::optional<input::TabletSignerHash> LoadSupervisorSignerPin() noexcept {
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
+    return DesktopPairPin(GetCurrentProcess());
+#else
 #if TOUCHTOYS_ORIGINAL_HOST_FORMAL_LOCAL_SIGNER
     try {
         using namespace input;
@@ -112,8 +116,12 @@ inline std::optional<input::TabletSignerHash> LoadSupervisorSignerPin() noexcept
 #else
     return input::ParseTabletSignerPin(SupervisorConfiguredSignerPin);
 #endif
+#endif
 }
 inline bool OriginalHostRuntimeEnabled(HANDLE process=GetCurrentProcess())noexcept{
+#if TOUCHTOYS_ORIGINAL_HOST_FORMAL_DESKTOP
+    return DesktopRoleAllowed(process);
+#else
 #if TOUCHTOYS_SUPERVISOR_FUNCTIONAL_TEST
     if(SupervisorReleaseApproved)return false;
     UINT32 length=PACKAGE_FAMILY_NAME_MAX_LENGTH+1;
@@ -135,6 +143,7 @@ inline bool OriginalHostRuntimeEnabled(HANDLE process=GetCurrentProcess())noexce
         std::wstring_view(family)==FormalPackageFamily&&SupervisorFunctionalTestImageLeaf(process);
 #else
     return SupervisorReleaseApproved&&OriginalHostLifecycleApproved;
+#endif
 #endif
 #endif
 }
@@ -265,7 +274,7 @@ inline int RunTrustedLifecycleProbe(const LifecycleHandles& h,int(*host)(const L
     if(!pin||!h.Valid()||!SameOwnerUserSession(h.owner)||!SupervisorSameTokenContext(h.owner))return 2;
     const auto owner=SupervisorImagePath(h.owner),child=SupervisorImagePath(GetCurrentProcess());
     if(!SupervisorPairPaths(owner,child))return 2;
-    input::TabletTrustedImage core(owner),feature(child);
+    SupervisorTrustedImage core(owner),feature(child);
     if(!core.Verify(owner,h.owner,pin)||!feature.Verify(child,h.owner,pin)||
        WaitForSingleObject(h.owner,0)!=WAIT_TIMEOUT)return 2;
     return host?host(h):2;

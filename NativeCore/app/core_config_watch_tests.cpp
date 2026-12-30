@@ -4,6 +4,7 @@
 #include "default_activation.h"
 #include "core_control.h"
 #include "dormant_settings.h"
+#include "pending_exit_recovery.h"
 #include <objbase.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -35,6 +36,25 @@ struct Sandbox{
 };
 void CheckModeSwitchNotifications(){
     using S=CoreTabletSetting;
+    using Route=OriginalActivationResult;
+    Check(SelectColdRecoveryRoute(true,true)==Route::RecoveryResidentApproved,"cold recovery only in current trusted Host");
+    Check(SelectColdRecoveryRoute(false,true)==Route::RecoveryOnly&&SelectColdRecoveryRoute(true,false)==Route::RecoveryOnly,"cold recovery cannot bypass other owners");
+    {
+        Sandbox fixture;
+        const auto app=fixture.dir/L"TouchAssistant";
+        Check(CreateDirectoryW(app.c_str(),nullptr)!=FALSE,"recovery route fixture directory");
+        const auto journal=app/L"side-edge-restore.json";
+        auto write=[&](const char* bytes,DWORD length){
+            RecoveryHandle f(CreateFileW(journal.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr));
+            DWORD n{};Check(bool(f)&&WriteFile(f.h,bytes,length,&n,nullptr)&&n==length,"recovery route fixture write");
+        };
+        Check(!NeedsFeatureAdmissionRecovery(fixture.dir),"clean cold route unchanged");
+        write("{\"Left_Edgy_Enabled\":1}",sizeof("{\"Left_Edgy_Enabled\":1}")-1);
+        Check(NeedsFeatureAdmissionRecovery(fixture.dir),"nonempty side-edge ledger requests ordinary recovery Host");
+        write("{}",2);
+        Check(!NeedsFeatureAdmissionRecovery(fixture.dir),"verified empty ledger does not divert cold start");
+        DeleteFileW(journal.c_str());RemoveDirectoryW(app.c_str());
+    }
     bool cold=false;
     Check(!ConsumeDormantModeNotice(cold,true),"cold/retry observer is silent");
     bool live=true;

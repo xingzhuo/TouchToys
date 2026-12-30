@@ -23,7 +23,12 @@ internal sealed class InstallerExitSignal : IDisposable
     {
         EventWaitHandle? e=null;
         try{
+            #if FORMAL_DESKTOP
+            string? exe=Environment.ProcessPath;
+            if(exe==null||!string.Equals(exe,System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"TouchToys","TouchToys.exe"),StringComparison.OrdinalIgnoreCase))return null;
+#else
             if(!FormalPackageIdentity.Matches(Windows.ApplicationModel.Package.Current.Id.FamilyName))return null;
+#endif
             using var self=Process.GetCurrentProcess();
             string name=Prefix+Environment.ProcessId+"."+self.StartTime.ToFileTimeUtc();
             e=new EventWaitHandle(false,EventResetMode.AutoReset,name,out bool created);

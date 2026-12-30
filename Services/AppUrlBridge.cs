@@ -120,6 +120,10 @@ internal static class AppUrlBridge
                 try{Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\"+Scheme,false);}catch{}
                 return;
             }
+            #if FORMAL_DESKTOP
+            // Installed machine registration is owned and removed by Windows Installer.
+            return;
+#else
             string? exe=Environment.ProcessPath;
             if(string.IsNullOrWhiteSpace(exe))return;
             string path=@"Software\Classes\"+Scheme;
@@ -137,6 +141,7 @@ internal static class AppUrlBridge
             key.SetValue("URL Protocol","");
             using var command=key.CreateSubKey(@"shell\open\command");
             command.SetValue("",expectedCommand);
+#endif
         }catch(Exception error){Diagnostics.Error(error,"AppUrlBridge.Register");}
     }
     private static bool IsPackaged(){try{return Windows.ApplicationModel.Package.Current!=null;}catch{return false;}}

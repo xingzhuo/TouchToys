@@ -23,7 +23,7 @@ using Windows.Management.Deployment;
 
 [assembly:TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:System.Reflection.AssemblyTitle("TouchToys 安装程序")]
-[assembly:System.Reflection.AssemblyVersion("0.8.55.2")]
+[assembly:System.Reflection.AssemblyVersion("0.8.55.3")]
 
 static partial class Installer
 {
@@ -34,7 +34,7 @@ static partial class Installer
     const string SdkChinaUri = "https://nuget.azure.cn/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4654/microsoft.windows.sdk.buildtools.10.0.26100.4654.nupkg";
     const string SdkSha = "5F5783658A200F83EA2ADDFD406E2303A901B27AD7C49B0347C34AEFCC21883D";
     const string Title = "TouchToys 安装程序";
-    static readonly Version Target = new Version(0,8,55,2);
+    static readonly Version Target = typeof(Installer).Assembly.GetName().Version;
     static readonly string[] Roles = {"TouchToys.exe","TouchToysCore.exe","TouchToysWinUIBridge.dll","TouchToysPanelGlassBridge.dll"};
     static readonly string[] ToolBinaries={"makeappx.exe","signtool.exe","appxpackaging.dll","appxsip.dll","mssign32.dll","msisip.dll","opcservices.dll","wintrust.dll"};
     static readonly string[] ToolSidecars={"Microsoft.Windows.Build.Appx.AppxPackaging.dll.manifest","Microsoft.Windows.Build.Appx.AppxSip.dll.manifest","Microsoft.Windows.Build.Appx.OpcServices.dll.manifest","Microsoft.Windows.Build.Signing.mssign32.dll.manifest","Microsoft.Windows.Build.Signing.wintrust.dll.manifest","signtool.exe.manifest"};

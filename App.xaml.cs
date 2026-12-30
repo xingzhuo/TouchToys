@@ -656,7 +656,7 @@ public partial class App : Application
 #endif
             Exit();return;
         }
-        bool detachedResident=false,manualWake=false,detachedSettings=false;
+        bool detachedResident=false,manualWake=false,detachedSettings=false,recoveryResident=false;
         DispatcherQueue? detachedDispatcher=null;
         if(hostArgs.Contains(Core.OriginalHostArguments.DetachedFlag,StringComparer.OrdinalIgnoreCase)){
 #if HYBRID_ACCEPTANCE_ONLY
@@ -757,6 +757,7 @@ public partial class App : Application
                 Exit();return;
             }
             if(demandUri&&route==OriginalHostLifecycle.ActivationResult.FallbackResidentApproved){Exit();return;}
+            recoveryResident=route==OriginalHostLifecycle.ActivationResult.RecoveryResidentApproved;
             ordinaryBootHost=route==OriginalHostLifecycle.ActivationResult.OrdinaryResidentOnSettingsClose;
             coreFallbackRoute=route==OriginalHostLifecycle.ActivationResult.FallbackResidentApproved;
             if(coreFallbackRoute)Diagnostics.State("Core.FallbackHost","Ordinary fallback selected; keep Core until the Host reaches startup complete.");
@@ -779,7 +780,7 @@ public partial class App : Application
                 else if(TryReclaimUnresponsiveResident())route=OriginalHostLifecycle.ActivationResult.Legacy;
                 else if(residentForwardedDuringReclaim){Exit();return;}
             }
-            approvedResidentRoute=route==OriginalHostLifecycle.ActivationResult.ResidentApproved||coreFallbackRoute;
+            approvedResidentRoute=route==OriginalHostLifecycle.ActivationResult.ResidentApproved||coreFallbackRoute||recoveryResident;
             if(route!=OriginalHostLifecycle.ActivationResult.Legacy&&!approvedResidentRoute&&!ordinaryBootHost){
                 string? requestedUri=startupUri??(Core.OriginalHostArguments.ForwardSettingsToExisting(startupActivation,plainInteractive,settingsWake)?"touchtoys://native-settings":null);
                 bool forwarded=requestedUri!=null&&(route is OriginalHostLifecycle.ActivationResult.Active or OriginalHostLifecycle.ActivationResult.ExistingResident)&&AppUrlBridge.TryForward(requestedUri);
@@ -830,7 +831,7 @@ public partial class App : Application
         try {
             if (Mutex.TryOpenExisting(@"Local\TouchToys.Core.Supervisor.v1", out var coreGuard)) {
                 coreGuard!.Dispose();
-                if(ordinaryBootHost){Diagnostics.State("OriginalHost.BootActivation","Core acquired ownership concurrently; keeping the existing owner.");Exit();return;}
+                if(ordinaryBootHost||recoveryResident){Diagnostics.State("OriginalHost.BootActivation","Core acquired ownership concurrently; keeping the existing owner.");Exit();return;}
                 if(supervisedHost==null&&!detachedResident&&!coreFallbackRoute){
                     coreFallbackRoute=true;
                     Diagnostics.State("Core.FallbackHost","Core guard appeared; try ordinary Host admission before asking Core to drain.");
@@ -841,7 +842,7 @@ public partial class App : Application
             else if(supervisedHost!=null){Environment.ExitCode=2;Exit();return;}
         } catch(Exception error) {
             Diagnostics.Error(error,"Core.SupervisorGuard");
-            if(ordinaryBootHost){Diagnostics.State("OriginalHost.BootActivation","Cannot confirm exclusive ownership; not starting a second resident.");Exit();return;}
+            if(ordinaryBootHost||recoveryResident){Diagnostics.State("OriginalHost.BootActivation","Cannot confirm exclusive ownership; not starting a second resident.");Exit();return;}
             if(supervisedHost==null&&!detachedResident){
                 coreFallbackRoute=true;
                 Diagnostics.State("Core.FallbackHost","Core guard query failed; use the existing instance, settings and input ownership checks.");
@@ -926,7 +927,7 @@ public partial class App : Application
         MarkStartup("settings store loaded");
         // If configuration changed after the read-only bootstrap, do not
         // silently start a paused resident under an approved tablet-only route.
-        if(approvedResidentRoute&&!coreFallbackRoute&&store.Value.RunOnlyInTabletMode){
+        if(approvedResidentRoute&&!coreFallbackRoute&&!recoveryResident&&store.Value.RunOnlyInTabletMode){
             Diagnostics.State("OriginalHost.Activation","Configuration changed; retry activation");StartWithAvailableFeatures("启动期间设置发生变化。请重新尝试启动以重新读取配置。");return;
         }
         residentHandoffAllowed=(approvedResidentRoute&&!coreFallbackRoute)||detachedResident;
@@ -934,7 +935,8 @@ public partial class App : Application
         Localization.Use(store.Value.Language);
         StartupMemorySample("localization");
         MarkStartup("localization");
-        if(detachedResident&&hostArgs.Contains("--url-wake",StringComparer.Ordinal)){
+        if((detachedResident&&hostArgs.Contains("--url-wake",StringComparer.Ordinal))||
+            (recoveryResident&&TabletRuntime.WantsCore(store.Value.RunOnlyInTabletMode)&&BuiltinCommands.TryGetWakeCommand(startupUri,out _))){
             TabletRuntime.BeginDemand();demandDeadline=Environment.TickCount64+45000;
         }else if(detachedResident&&manualWake&&!detachedSettings)TabletRuntime.BeginManualWake();
         TabletRuntime.Refresh(!ordinaryBootHost&&!smokeTest&&store.Value.RunOnlyInTabletMode);
@@ -1081,7 +1083,7 @@ public partial class App : Application
             detachedResident,TabletRuntime.Paused,hostArgs.Contains(Core.OriginalHostArguments.EnteredTabletModeFlag,StringComparer.Ordinal),
             hostArgs.Contains(Core.OriginalHostArguments.ColdCoreStartFlag,StringComparer.Ordinal)));
         if(coreFallbackRoute)SignalCoreFallbackHost("Ordinary Host startup complete; Core can retire.");
-        if(detachedResident&&!detachedSettings&&TabletRuntime.Paused)RefreshTabletMode();
+        if((detachedResident&&!detachedSettings||recoveryResident)&&TabletRuntime.Paused)RefreshTabletMode();
         if(startupStages!=null){
             string route=detachedResident?(manualWake?"detached-manual":"detached"):(supervisedHost!=null?"supervised":"ordinary");
             Diagnostics.Event("Host.StartupTiming",$"pid={Environment.ProcessId}; route={route}; cumulativeMsFromAppConstruction: {string.Join("; ",startupStages)}");
@@ -1824,7 +1826,11 @@ public partial class App : Application
         if(!InputDesktopState.CanInteract())return;
         try {
             var notifier=Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(
+                #if FORMAL_DESKTOP
+                "TouchToys.Desktop");
+#else
                 Windows.ApplicationModel.AppInfo.Current.AppUserModelId);
+#endif
             if(notifier.Setting!=Windows.UI.Notifications.NotificationSetting.Enabled)return;
             var xml=new Windows.Data.Xml.Dom.XmlDocument();
             xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text/></binding></visual></toast>");
